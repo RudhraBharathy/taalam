@@ -25,6 +25,7 @@ struct TapDetector {
     private var peakStep = 0.0
     private var peakPlanarStep = 0.0
     private var peakRise = SIMD3<Double>.zero
+    private var peakFall = SIMD3<Double>.zero
     private var impulse = SIMD3<Double>.zero
     private var recentLateralPeak = 0.0
     private var weight = 0.0
@@ -68,6 +69,7 @@ struct TapDetector {
             peakStep = sharpness
             peakPlanarStep = planarStep
             peakRise = step
+            peakFall = step
             impulse = step
             weight = 1
             return nil
@@ -77,6 +79,7 @@ struct TapDetector {
         weight *= 0.66
         impulse += step * weight
         if step.z > peakRise.z { peakRise = step }
+        if step.z < peakFall.z { peakFall = step }
         peak = max(peak, magnitude)
         peakStep = max(peakStep, sharpness)
         peakPlanarStep = max(peakPlanarStep, planarStep)
@@ -88,13 +91,17 @@ struct TapDetector {
         if ringing && peakRise.z >= 0.006 && abs(peakRise.x) >= 0.002 && -peakRise.y >= 0.12 * peakRise.z {
             impulse = peakRise
         }
-        // Key presses had sideways motion but very little rearward travel.
-        let strongX = abs(impulse.x) >= 0.002
-        if strongX && -impulse.y < 0.12 * abs(impulse.z) { return nil }
-        // With weak lateral motion, right taps had a larger rearward impulse relative to vertical.
-        let right = strongX
-            ? impulse.x > 0
-            : -impulse.y > 0.08 * abs(impulse.z)
+        let right: Bool
+        if abs(impulse.x) >= 0.002 {
+            // Key presses had sideways motion but very little rearward travel.
+            guard -impulse.y >= 0.12 * abs(impulse.z) else { return nil }
+            right = impulse.x > 0
+        } else if peakFall.z <= -0.006 && peakFall.y > 0 && abs(peakFall.x) >= 0.002 {
+            // The return swing moves opposite the strike when the initial sideways motion is weak.
+            right = peakFall.x < 0
+        } else {
+            right = -impulse.y > 0.08 * abs(impulse.z)
+        }
         let drum: Drum = right ? .dayan : .bayan
         // Early, weaker same-side pulses are often chassis rebounds.
         guard elapsed >= 0.11 || drum != lastImpactDrum || peakPlanarStep >= lastImpactPlanarStep * 0.5 else { return nil }

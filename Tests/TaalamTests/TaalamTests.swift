@@ -138,6 +138,24 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     }
 }
 
+@Test func weakAttackUsesTheDirectionOfTheReturnSwing() {
+    for (direction, drum) in [(1.0, Drum.bayan), (-1.0, Drum.dayan)] {
+        var detector = TapDetector()
+        let attack = SIMD3(0.0, drum == .bayan ? -0.004 : 0, 0.003)
+        let swing = SIMD3(direction * 0.008, 0.005, -0.01)
+        let hits = (0..<80).compactMap { index in
+            let sample: SIMD3<Double> = switch index {
+            case 8...12: attack * Double(index - 7)
+            case 13...16: attack * 5
+            case 17...20: attack * 5 + swing * Double(index - 16)
+            default: .zero
+            }
+            return detector.read(sample, at: Double(index / 8) * 0.01, threshold: 0.018)
+        }
+        #expect(hits.map(\.drum) == [drum])
+    }
+}
+
 @Test func slowReboundAndTrackpadPulseStaySilent() {
     var samples = Array(repeating: 0.0, count: 600)
     samples[20] = -0.08
