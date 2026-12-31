@@ -59,7 +59,7 @@ struct InstrumentView: View {
                         .frame(width: 42, height: 42)
                         .background(ink.opacity(0.12), in: Circle())
                 }
-                .buttonStyle(.plain)
+                .taalamButton()
                 .help("Customize Taalam")
                 .accessibilityLabel("Customize Taalam")
                 .popover(isPresented: $customizing, arrowEdge: .bottom) { customization }
@@ -77,7 +77,7 @@ struct InstrumentView: View {
                 HStack(spacing: 14) {
                     Text(instrument.listening ? "Stop tapping" : "Start tapping")
                         .font(.system(size: 22, weight: .semibold, design: .serif))
-                    Text("Space").font(.headline).foregroundStyle(ink)
+                    Text("Space ␣").font(.headline).foregroundStyle(ink)
                         .padding(.horizontal, 10).padding(.vertical, 3)
                         .background(paper, in: RoundedRectangle(cornerRadius: 5))
                         .accessibilityHidden(true)
@@ -87,7 +87,7 @@ struct InstrumentView: View {
                 .background(instrument.listening ? rust : ink, in: Capsule())
                 .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .taalamButton()
             .keyboardShortcut(.space, modifiers: [])
             Text(instruction)
                 .font(.callout)
@@ -152,7 +152,7 @@ struct InstrumentView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .taalamButton()
         .accessibilityLabel("Play \(drum.name), \(side) palm rest")
     }
 
@@ -180,7 +180,7 @@ struct InstrumentView: View {
                             Text(name).font(.system(size: 14, design: .serif))
                         }
                     }
-                    .buttonStyle(.plain)
+                    .taalamButton()
                     .help("Use \(name) as the Dock icon")
                     .accessibilityAddTraits(dockIcon == name ? .isSelected : [])
                 }
@@ -196,5 +196,19 @@ struct InstrumentView: View {
         .frame(width: 316)
         .background(paper)
         .foregroundStyle(ink)
+    }
+}
+
+private extension View {
+    func taalamButton() -> some View {
+        buttonStyle(.plain)
+            .focusEffectDisabled()
+            .onHover { hovering in
+                if hovering {
+                    NSCursor.pointingHand.push()
+                } else {
+                    NSCursor.pop()
+                }
+            }
     }
 }
