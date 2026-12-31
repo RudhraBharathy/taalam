@@ -142,9 +142,10 @@ struct InstrumentView: View {
                 Image(nsImage: artwork(drum.name)).resizable()
                     .frame(width: drum == .bayan ? 297.5 : 254, height: 258)
                     .keyframeAnimator(initialValue: 0.0, trigger: instrument.hits[drum, default: 0]) { view, amount in
-                        view.brightness(amount)
+                        view.scaleEffect(1 - 0.01 * amount)
+                            .brightness(0.04 * amount)
                     } keyframes: { _ in
-                        LinearKeyframe(0.18, duration: 0.025)
+                        LinearKeyframe(1, duration: 0.04)
                         CubicKeyframe(0, duration: 0.13)
                     }
                 Text(drum.name).font(.system(size: 25, weight: .semibold, design: .serif))
