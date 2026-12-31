@@ -7,6 +7,7 @@ final class Instrument {
     @ObservationIgnored private var detector = TapDetector()
     @ObservationIgnored private var removeInputMonitor: (() -> Void)?
     private var sensor: Accelerometer?
+    private(set) var hits: [Drum: Int] = [:]
     private(set) var ready = false
     private(set) var error: String?
     var sensitivity = 0.5
@@ -58,6 +59,7 @@ final class Instrument {
     func play(_ drum: Drum, velocity: Float = 0.75, fromSensor: Bool = false) {
         do {
             try audio.play(Strike(drum: drum, velocity: velocity))
+            hits[drum, default: 0] += 1
             error = nil
         } catch {
             if fromSensor, let sensor {
