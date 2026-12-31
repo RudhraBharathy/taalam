@@ -54,10 +54,3 @@ swift test -q --disable-xctest -Xswiftc -F"$frameworks" \
 The tests use synthetic motion and generated audio. For a physical check, make ten slow left taps, note both counters, then make ten right taps. Press Shift and click blank space in the window. Both counters should stay at ten. Finally try alternating taps. Desk vibrations and speaker feedback may still register as impacts. Use headphones to isolate speaker feedback.
 
 The sensor measures the whole chassis. Simultaneous strokes cannot be separated by this detector. Side accuracy, repeat speed and tap-to-sound latency need live measurements before adding recorded tabla strokes or other instruments.
-
-## References
-
-- [MacTap’s detector](https://github.com/jaskirat1616/mactap-app/blob/main/MacTap/Sources/TapDetector.swift) informed the typing suppression and side detection. Taalam checks local input events and keeps individual strokes separate for rhythm playing.
-- [apple-silicon-accelerometer](https://github.com/olvvier/apple-silicon-accelerometer) documents the unofficial SPU report format. Its availability may change with hardware or macOS.
-- [AppleSPUAccelerometer](https://github.com/section9-lab/AppleSPUAccelerometer) illustrates Swift impact detection and filtering.
-- [AVAudioPlayerNode](https://developer.apple.com/documentation/avfaudio/avaudioplayernode) describes scheduling prepared audio buffers.
