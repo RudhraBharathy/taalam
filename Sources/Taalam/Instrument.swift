@@ -7,9 +7,9 @@ final class Instrument {
     @ObservationIgnored private var detector = TapDetector()
     @ObservationIgnored private var removeInputMonitor: (() -> Void)?
     private var sensor: Accelerometer?
+    private(set) var hits: [Drum: Int] = [:]
     private(set) var ready = false
     private(set) var error: String?
-    private(set) var hits: [Drum: Int] = [:]
     var sensitivity = 0.5
     var swap = false
     var listening: Bool { sensor != nil }
@@ -42,7 +42,6 @@ final class Instrument {
                 removeInputMonitor = { NSEvent.removeMonitor(monitor) }
             }
             detector.suppressInput(at: ProcessInfo.processInfo.systemUptime)
-            hits = [:]
         } catch {
             stop()
             self.error = error.localizedDescription
@@ -60,8 +59,8 @@ final class Instrument {
     func play(_ drum: Drum, velocity: Float = 0.75, fromSensor: Bool = false) {
         do {
             try audio.play(Strike(drum: drum, velocity: velocity))
-            error = nil
             hits[drum, default: 0] += 1
+            error = nil
         } catch {
             if fromSensor, let sensor {
                 DispatchQueue.main.async { [weak self, weak sensor] in
