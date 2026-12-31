@@ -187,6 +187,26 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     #expect(hits.map(\.drum) == [.dayan])
 }
 
+@Test func returnEventCanArriveAfterTheImpactWindow() {
+    // Approximate the captured Return attack in two batches of sensor reports.
+    let steps = [SIMD3(0.0025, -0.0007, 0.0034), SIMD3(0.0031, -0.001, 0.0045),
+                 SIMD3(0.0037, -0.0014, 0.0056), SIMD3(0.0042, -0.0017, 0.0064),
+                 SIMD3(0.0045, -0.002, 0.0069), SIMD3(0.0044, -0.0022, 0.0068)]
+    for pressingReturn in [true, false] {
+        var detector = TapDetector()
+        var sample = SIMD3<Double>.zero
+        let hits = (0..<320).compactMap { index in
+            let time = Double(index / 8) * 0.01
+            if (13...18).contains(index) { sample += steps[index - 13] }
+            if index == 27 && pressingReturn { detector.suppressInput(at: 0.0364) }
+            if index == 48 { sample = .zero }
+            if index == 280 { sample = SIMD3(-0.04, -0.03, 0.04) }
+            return detector.read(sample, at: time, threshold: 0.018)
+        }
+        #expect(hits.map(\.drum) == (pressingReturn ? [.bayan] : [.dayan, .bayan]))
+    }
+}
+
 @Test func localInputCancelsPendingHitAndExtendsQuietTime() {
     var detector = TapDetector()
     let hits = (0..<400).compactMap { index in

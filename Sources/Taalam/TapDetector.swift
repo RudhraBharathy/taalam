@@ -21,6 +21,7 @@ struct TapDetector {
     private var lastImpactPlanarStep = 0.0
     private var lastImpactDrum: Drum?
     private var ignoreUntil = -Double.infinity
+    private var pending: Strike?
     private var peak = 0.0
     private var peakStep = 0.0
     private var peakPlanarStep = 0.0
@@ -31,6 +32,7 @@ struct TapDetector {
     private var weight = 0.0
 
     mutating func suppressInput(at time: Double, commandKey: Bool = false) {
+        pending = nil
         weight = 0
         ignoreUntil = max(ignoreUntil, time + (commandKey ? 0.05 : 0.25))
     }
@@ -42,6 +44,7 @@ struct TapDetector {
         }
         guard let baseline, time - lastTime < 0.05 else {
             self.baseline = sample
+            pending = nil
             weight = 0
             recentLateralPeak = 0
             return nil
@@ -64,6 +67,10 @@ struct TapDetector {
         let sharpness = ringing ? planarStep : change
         if weight == 0 {
             self.baseline = baseline + delta * 0.04
+            if let pending, elapsed >= 0.012 {
+                self.pending = nil
+                return pending
+            }
             guard time >= ignoreUntil, elapsed >= 0.065, onset >= minimumStep else { return nil }
             peak = magnitude
             peakStep = sharpness
@@ -112,7 +119,12 @@ struct TapDetector {
             lastImpactDrum = drum
         }
         guard peak >= threshold else { return nil }
-        return Strike(drum: drum,
-                      velocity: Float(min(1, 0.25 + peak * 5)))
+        let strike = Strike(drum: drum, velocity: Float(min(1, 0.25 + peak * 5)))
+        // Return can shake the chassis one HID batch before AppKit delivers the key event.
+        if impulse.x >= 0.002 && -impulse.y < 0.5 * abs(impulse.z) {
+            pending = strike
+            return nil
+        }
+        return strike
     }
 }
