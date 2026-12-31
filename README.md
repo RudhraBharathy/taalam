@@ -2,7 +2,7 @@
 
 Turn your MacBook into an Indian percussion instrument.
 
-Taalam is a native macOS two-drum prototype. A gentle tap on the **left palm rest** plays a low Bayan sound. The **right palm rest** plays a higher Dayan sound. Both sounds are synthesized approximations. The app runs locally without a microphone, network access or third-party packages.
+Taalam is a native macOS two-drum prototype. A gentle tap on the **left palm rest** plays a low Bayan sound. The **right palm rest** plays a higher Dayan sound. Each drum cycles through three recorded strikes with velocity-controlled volume and subtle stereo placement. The app runs locally without a microphone, network access or third-party packages.
 
 ## Play
 
@@ -51,6 +51,10 @@ swift test -q --disable-xctest -Xswiftc -F"$frameworks" \
   -Xlinker -rpath -Xlinker "$frameworks/../usr/lib"
 ```
 
-The tests use synthetic motion and generated audio. For a physical check, make ten slow left taps, then ten right taps. Listen for one bass sound per left tap and one treble sound per right tap with Swap sides off. Press Shift and click blank space in the window. Both drums should stay silent. Finally try alternating taps. Desk vibrations and speaker feedback may still register as impacts. Use headphones to isolate speaker feedback.
+The tests use synthetic motion and bundled recordings. For a physical check, make ten slow left taps, then ten right taps. Listen for one bass sound per left tap and one treble sound per right tap with Swap sides off. Press Shift and click blank space in the window. Both drums should stay silent. Finally try alternating taps. Desk vibrations and speaker feedback may still register as impacts. Use headphones to isolate speaker feedback.
 
-The sensor measures the whole chassis. Simultaneous strokes cannot be separated by this detector. Side accuracy, repeat speed and tap-to-sound latency need live measurements before adding recorded tabla strokes or other instruments.
+The sensor measures the whole chassis. Simultaneous strokes cannot be separated by this detector. Side accuracy, repeat speed and tap-to-sound latency need live measurements on each MacBook model.
+
+## Tabla recordings
+
+[mmiron’s tabla bols](https://freesound.org/people/mmiron/packs/8162/) on Freesound, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Bayan uses ghe, ghe_2 and ghe_5 (130404, 130405, 130408). Dayan uses tun, tun_2 and tun_3 (130416, 130419, 130420). High-quality previews were trimmed, peak normalized, faded at the edges and converted to 48 kHz mono PCM.
