@@ -3,13 +3,24 @@ import SwiftUI
 @main
 struct TaalamApp: App {
     @State private var instrument = Instrument()
+    private let signals: [DispatchSourceSignal]
+
+    init() {
+        signals = [SIGINT, SIGTERM].map { signalNumber in
+            signal(signalNumber, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: signalNumber, queue: .main)
+            source.setEventHandler { NSApp.terminate(nil) }
+            source.resume()
+            return source
+        }
+    }
 
     var body: some Scene {
         Window("Taalam", id: "taalam") {
             InstrumentView(instrument: instrument)
                 .onAppear {
                     NSApp.setActivationPolicy(.regular)
-                    NSApp.activate(ignoringOtherApps: true)
+                    NSApp.activate()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in
                     instrument.stop()
@@ -58,11 +69,13 @@ struct InstrumentView: View {
             Text(instruction)
                 .foregroundStyle(instrument.error == nil ? ink : rust)
                 .multilineTextAlignment(.center)
-                .frame(height: 34)
+                .frame(minHeight: 34)
             Divider()
             HStack(spacing: 14) {
                 Slider(value: $instrument.sensitivity) { Text("Sensitivity") }
                     .frame(width: 270)
+                Text("\(Int(instrument.sensitivity * 100))%")
+                    .monospacedDigit()
                 Spacer()
                 Toggle("Swap sides", isOn: $instrument.swap)
                     .toggleStyle(.switch)

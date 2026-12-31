@@ -69,11 +69,21 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
 
 @Test func keyboardImpactWithLittleRearwardMotion() {
     var detector = TapDetector()
-    let hits = (0..<40).compactMap { index in
-        let sample = index == 8 ? SIMD3(0.03, -0.001, 0.05) : .zero
+    let hits = (0..<130).compactMap { index in
+        let sample = [8, 88].contains(index) ? SIMD3(0.03, -0.001, 0.05) : .zero
         return detector.read(sample, at: Double(index) / 800, threshold: 0.018)
     }
     #expect(hits.isEmpty)
+}
+
+@Test func slowBumpDoesNotBlockFollowingTap() {
+    var detector = TapDetector()
+    let hits = (0..<100).compactMap { index in
+        let x = index < 8 ? 0 : min(Double(index - 7) * 0.0025, 0.0325)
+        let sample = index == 43 ? SIMD3(x + 0.05, -0.02, 0.05) : SIMD3(x, 0, 0)
+        return detector.read(sample, at: Double(index) / 800, threshold: 0.018)
+    }
+    #expect(hits.map(\.drum) == [.dayan])
 }
 
 @Test func localInputCancelsPendingHitAndExtendsQuietTime() {
@@ -99,6 +109,11 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     for (time, x) in [(0.0, 0.0), (0.002, -0.05), (1.0, 0.0), (1.01, 0.0)] {
         #expect(detector.read(SIMD3(x, 0, 1), at: time, threshold: 0.02) == nil)
     }
+    let hits = (0..<30).compactMap { index in
+        detector.read(SIMD3(index == 3 ? 0.05 : 0, 0, 1),
+                      at: 1.011 + Double(index) / 800, threshold: 0.02)
+    }
+    #expect(hits.map(\.drum) == [.dayan])
 }
 
 @MainActor @Test func distinctDrumBuffers() throws {

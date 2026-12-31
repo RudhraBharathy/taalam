@@ -53,12 +53,13 @@ final class Accelerometer {
 
     isolated deinit {
         IOHIDDeviceUnscheduleFromRunLoop(device, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
+        IOHIDDeviceRegisterInputReportCallback(device, buffer, 22, nil, nil)
         IOHIDDeviceClose(device, 0)
         buffer.deallocate()
         if driver != 0 {
             let key = "ReportInterval" as CFString
             if let previousInterval,
-               IORegistryEntryCreateCFProperty(driver, key, nil, 0)?.takeRetainedValue() as? Int == 1250,
+               (IORegistryEntryCreateCFProperty(driver, key, nil, 0)?.takeRetainedValue() as? NSNumber)?.intValue == 1250,
                IORegistryEntrySetCFProperty(driver, key, previousInterval) != kIOReturnSuccess {
                 Logger().error("Could not restore accelerometer reporting interval")
             }

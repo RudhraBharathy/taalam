@@ -33,7 +33,7 @@ flowchart LR
 
 | Component | Responsibility |
 | --- | --- |
-| `Accelerometer.swift` | Match the SPU accelerometer and read 22-byte reports. Request a 1,250 µs interval and restore the previous setting on normal shutdown if unchanged. |
+| `Accelerometer.swift` | Match the SPU accelerometer and read 22-byte reports. Request a 1,250 µs interval and restore the previous setting on shutdown, including Ctrl+C and SIGTERM, if unchanged. |
 | `TapDetector.swift` | Check how sharply acceleration changes to reject slow vibrations. Wait 65 ms after each detected hit. Until 250 ms, look for a fresh sideways impact above the fading vibration from the previous hit. Estimate side from lateral motion, using the Y and Z axes when X is weak. Peak acceleration sets volume. |
 | `DrumAudio.swift` | Prepare two mono PCM buffers once and rotate through 12 player nodes so hits can overlap. |
 | `Instrument.swift`, `TaalamApp.swift`, `DrumHead.swift` | Manage listening, route hits to audio, show counters and provide SwiftUI controls. |

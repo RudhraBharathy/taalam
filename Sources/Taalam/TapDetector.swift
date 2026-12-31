@@ -74,13 +74,14 @@ struct TapDetector {
         peakStep = max(peakStep, sharpness)
         guard weight < 0.01 else { return nil }
         weight = 0
-        // Even a muted impact can ring louder than its onset at low sensitivity.
-        if peak >= min(threshold, 0.018) { lastImpact = time }
-        guard peak >= threshold, peakStep >= (ringing ? 0.0075 : 0.006) else { return nil }
+        guard peakStep >= (ringing ? 0.0075 : 0.006) else { return nil }
 
         // Isolated key presses had sideways motion but very little rearward travel.
         let strongX = abs(impulse.x) >= 0.002
         if !ringing && strongX && -impulse.y < 0.12 * abs(impulse.z) { return nil }
+        // Even a muted impact can ring louder than its onset at low sensitivity.
+        if peak >= min(threshold, 0.018) { lastImpact = time }
+        guard peak >= threshold else { return nil }
         // With weak lateral motion, right taps had a larger rearward impulse relative to vertical.
         let right = strongX
             ? impulse.x > 0
