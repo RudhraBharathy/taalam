@@ -44,6 +44,48 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     #expect(replay(samples).map(\.drum) == [.bayan, .dayan])
 }
 
+@Test func weakEarlyReboundIsRejectedButSharpFastTapIsAccepted() {
+    for (second, expected) in [(0.012, [Drum.dayan]), (0.03, [.dayan, .dayan])] {
+        var detector = TapDetector()
+        let hits = (0..<160).compactMap { index in
+            let x = index == 20 ? 0.03 : (index == 84 ? second : 0)
+            return detector.read(SIMD3(x, -x, x), at: Double(index) / 800, threshold: 0.018)
+        }
+        #expect(hits.map(\.drum) == expected)
+    }
+}
+
+@Test func oppositeDirectionReboundDoesNotPlayOtherDrum() {
+    var detector = TapDetector()
+    let hits = (0..<160).compactMap { index in
+        let sample: SIMD3<Double> = switch index {
+        case 20: SIMD3(-0.03, -0.03, 0.03)
+        case 84: SIMD3(0.015, 0.01, -0.04)
+        default: .zero
+        }
+        return detector.read(sample, at: Double(index) / 800, threshold: 0.018)
+    }
+    #expect(hits.map(\.drum) == [.bayan])
+}
+
+@Test func reportGapDoesNotEraseRecentImpact() {
+    var detector = TapDetector()
+    var hits: [Strike] = []
+    for index in 0..<40 {
+        if let strike = detector.read(SIMD3(index == 20 ? 0.03 : 0, index == 20 ? -0.03 : 0, index == 20 ? 0.03 : 0),
+                                      at: Double(index) / 800, threshold: 0.018) {
+            hits.append(strike)
+        }
+    }
+    for index in 0..<30 {
+        let x = index == 1 ? 0.012 : 0
+        if let strike = detector.read(SIMD3(x, -x, x), at: 0.11 + Double(index) / 800, threshold: 0.018) {
+            hits.append(strike)
+        }
+    }
+    #expect(hits.map(\.drum) == [.dayan])
+}
+
 @Test func weakLateralMotionInBatchedReports() {
     for (y, drum) in [(0.0, Drum.bayan), (-0.004, Drum.dayan)] {
         var detector = TapDetector()
