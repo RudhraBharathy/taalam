@@ -13,11 +13,11 @@ swift run -c release Taalam
 ```
 
 1. Set the MacBook on a stable surface. Click each drum to preview its sound.
-2. Choose **Start listening** and wait for **Listening**. Each session resets the counters. Keep Taalam in the foreground.
+2. Choose **Start tapping** and wait for **Listening**. Each session resets the counters. Keep Taalam in the foreground.
 3. Tap gently beside the trackpad. Raise **Sensitivity** for missed taps or lower it for extra hits. Use **Swap sides** if the drums are consistently reversed.
-4. Choose **Stop listening** or quit with Command-Q. The app also stops listening when it loses focus.
+4. Choose **Stop tapping** or quit with Command-Q. The app also stops listening when it loses focus.
 
-Start with **Sensitivity** at 50%. While listening, Taalam ignores sensor hits for 250 ms after a key press, click, scroll or gesture in its window. It uses local event timing without reading typed text. Clicking a drum directly still plays its preview.
+Press Space to start or stop tapping. Open **Customize Taalam** with the music note to change the running app’s Dock icon, adjust sensitivity or swap sides. Start with **Sensitivity** at 50%. While listening, Taalam ignores sensor hits for 250 ms after a key press, click, scroll or gesture in its window. It uses local event timing without reading typed text. Clicking a drum directly still plays its preview.
 
 ## Architecture
 
@@ -36,7 +36,7 @@ flowchart LR
 | `Accelerometer.swift` | Match the SPU accelerometer and read 22-byte reports. Request a 1,250 µs interval and restore the previous setting on shutdown, including Ctrl+C and SIGTERM, if unchanged. |
 | `TapDetector.swift` | Check how sharply acceleration changes to reject slow vibrations. Wait 65 ms after each detected hit. Reject weaker same-side rebounds in the first 110 ms, and until 250 ms look for a fresh sideways impact above the fading vibration. Estimate side from lateral motion, using the Y and Z axes when X is weak. Peak acceleration sets volume. |
 | `DrumAudio.swift` | Prepare two mono PCM buffers once and rotate through 12 player nodes so hits can overlap. |
-| `Instrument.swift`, `TaalamApp.swift`, `DrumHead.swift` | Manage listening, route hits to audio, show counters and provide SwiftUI controls. |
+| `Instrument.swift`, `TaalamApp.swift`, `Art/` | Manage listening, route hits to audio, show counters and provide SwiftUI controls. |
 
 The accelerometer delivers readings in batches. The detector uses 13 readings (about 15 ms at 800 Hz) to capture each attack. The analysis window is only one part of the total delay. The thresholds were calibrated on one MacBook and may vary with the surface underneath it.
 

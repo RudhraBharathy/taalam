@@ -55,6 +55,7 @@ jobs:
 
           rm -rf dist
           mkdir -p "${app_dir}/Contents/MacOS"
+          cp -R "${bin_dir}/Taalam_Taalam.bundle" "${app_dir}/"
           install -m 755 "${bin_dir}/Taalam" "${app_dir}/Contents/MacOS/Taalam"
 
           cat > "${app_dir}/Contents/Info.plist" <<EOF

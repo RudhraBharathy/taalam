@@ -37,62 +37,92 @@ struct TaalamApp: App {
 
 struct InstrumentView: View {
     @Bindable var instrument: Instrument
-    private let ink = Color(red: 0.10, green: 0.21, blue: 0.20)
+    @State private var customizing = false
+    @AppStorage("dockIcon") private var dockIcon = "Tabla"
+    private let ink = Color(red: 0, green: 0.27, blue: 0.27)
+    private let paper = Color(red: 0.99, green: 0.94, blue: 0.87)
     private let rust = Color(red: 0.68, green: 0.23, blue: 0.11)
 
     var body: some View {
-        VStack(spacing: 24) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Taalam").font(.system(size: 40, weight: .semibold, design: .serif))
-                    Text("TABLA   /   TWO DRUMS").font(.caption.bold()).tracking(2)
+        VStack(spacing: 6) {
+            HStack(alignment: .top) {
+                VStack(spacing: 0) {
+                    Text("Taalam").font(.system(size: 86, weight: .bold, design: .serif))
+                    Text("TABLA / TWO DRUMS").font(.system(size: 15, weight: .bold, design: .serif)).tracking(3)
                 }
+                .padding(.leading, 48)
+                .padding(.top, 24)
                 Spacer()
-                Button {
-                    if instrument.listening { instrument.stop() } else { instrument.start() }
-                } label: {
-                    Label(instrument.listening ? "Stop listening" : "Start listening",
-                          systemImage: instrument.listening ? "stop.fill" : "waveform")
-                        .font(.headline)
-                        .padding(.horizontal, 18).padding(.vertical, 12)
-                        .foregroundStyle(.white)
-                        .background(instrument.listening ? rust : ink, in: Capsule())
-                        .contentShape(Capsule())
+                Button { customizing.toggle() } label: {
+                    Image(systemName: "music.note")
+                        .font(.system(size: 23, weight: .bold))
+                        .frame(width: 42, height: 42)
+                        .background(ink.opacity(0.12), in: Circle())
                 }
                 .buttonStyle(.plain)
+                .help("Customize Taalam")
+                .accessibilityLabel("Customize Taalam")
+                .popover(isPresented: $customizing, arrowEdge: .bottom) { customization }
+                .padding(.trailing, 18)
             }
-            Divider()
-            HStack(spacing: 40) {
+            .frame(height: 190, alignment: .top)
+            HStack(spacing: -16) {
                 pad(.bayan, side: instrument.swap ? "Right" : "Left")
                 pad(.dayan, side: instrument.swap ? "Left" : "Right")
             }
+            Button {
+                if instrument.listening { instrument.stop() } else { instrument.start() }
+            } label: {
+                HStack(spacing: 14) {
+                    Text(instrument.listening ? "Stop tapping" : "Start tapping")
+                        .font(.system(size: 22, weight: .semibold, design: .serif))
+                    Text("Space").font(.headline).foregroundStyle(ink)
+                        .padding(.horizontal, 10).padding(.vertical, 3)
+                        .background(paper, in: RoundedRectangle(cornerRadius: 5))
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 32).frame(height: 42)
+                .foregroundStyle(paper)
+                .background(instrument.listening ? rust : ink, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.space, modifiers: [])
             Text(instruction)
+                .font(.callout)
                 .foregroundStyle(instrument.error == nil && instrument.sensorWarning == nil ? ink : rust)
                 .multilineTextAlignment(.center)
-                .frame(minHeight: 34)
-            Divider()
-            HStack(spacing: 14) {
-                Slider(value: $instrument.sensitivity) { Text("Sensitivity") }
-                    .frame(width: 270)
-                Text("\(Int((instrument.sensitivity * 100).rounded()))%")
-                    .monospacedDigit()
-                Spacer()
-                Toggle("Swap sides", isOn: $instrument.swap)
-                    .toggleStyle(.switch)
-            }
+                .frame(minHeight: 20)
+                .padding(.horizontal)
         }
-        .padding(36)
-        .frame(width: 650)
-        .background(Color(red: 0.98, green: 0.96, blue: 0.91))
+        .padding(.vertical, 10)
+        .frame(width: 790)
+        .background(alignment: .topLeading) {
+            Image(nsImage: artwork("Lotus")).resizable()
+                .frame(width: 248, height: 133).offset(y: 138)
+        }
+        .background(paper.ignoresSafeArea())
         .foregroundStyle(ink)
-        .tint(rust)
+        .tint(ink)
         .preferredColorScheme(.light)
+        .onChange(of: dockIcon, initial: true) {
+            NSApp.applicationIconImage = artwork(dockIcon)
+        }
         .task(id: instrument.listening) {
             while instrument.listening {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 instrument.checkStream()
             }
         }
+    }
+
+    private func artwork(_ name: String) -> NSImage {
+        guard let url = Bundle.module.url(forResource: name, withExtension: "png"),
+              let image = NSImage(contentsOf: url) else {
+            assertionFailure("Missing artwork: \(name)")
+            return NSImage()
+        }
+        return image
     }
 
     private var instruction: String {
@@ -109,9 +139,9 @@ struct InstrumentView: View {
         return Button {
             instrument.play(drum)
         } label: {
-            VStack(spacing: 7) {
-                DrumHead(bass: drum == .bayan)
-                    .frame(width: 225, height: 225)
+            VStack(spacing: 0) {
+                Image(nsImage: artwork(drum.name)).resizable()
+                    .frame(width: drum == .bayan ? 297.5 : 254, height: 258)
                     .keyframeAnimator(initialValue: 1.0, trigger: count) { view, scale in
                         view.scaleEffect(scale)
                     } keyframes: { _ in
@@ -120,13 +150,56 @@ struct InstrumentView: View {
                     }
                 Text(drum.name).font(.system(size: 25, weight: .semibold, design: .serif))
                 Text("\(side) · \(drum == .bayan ? "Bass" : "Treble")   /   \(tally)")
+                    .font(.caption)
                     .monospacedDigit()
             }
-            .frame(maxWidth: .infinity)
+
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Play \(drum.name), \(side) palm rest")
         .accessibilityValue(tally)
+    }
+
+    private var customization: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Customize Taalam").font(.system(size: 20, weight: .semibold, design: .serif))
+            HStack(spacing: 16) {
+                ForEach(["Tabla", "Mridangam", "Minimal"], id: \.self) { name in
+                    Button {
+                        dockIcon = name
+                    } label: {
+                        VStack {
+                            Image(nsImage: artwork(name)).resizable().frame(width: 76, height: 76)
+                                .overlay {
+                                    if dockIcon == name {
+                                        RoundedRectangle(cornerRadius: 18).stroke(lineWidth: 2).padding(-3)
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .symbolRenderingMode(.palette)
+                                            .foregroundStyle(.white, ink)
+                                            .font(.title2)
+                                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                                            .offset(x: 5, y: -5)
+                                    }
+                                }
+                            Text(name).font(.system(size: 14, design: .serif))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .help("Use \(name) as the Dock icon")
+                    .accessibilityAddTraits(dockIcon == name ? .isSelected : [])
+                }
+            }
+            Divider()
+            HStack {
+                Slider(value: $instrument.sensitivity) { Text("Sensitivity") }
+                Text("\(Int((instrument.sensitivity * 100).rounded()))%").monospacedDigit()
+            }
+            Toggle("Swap sides", isOn: $instrument.swap).toggleStyle(.switch)
+        }
+        .padding(20)
+        .frame(width: 316)
+        .background(paper)
+        .foregroundStyle(ink)
     }
 }

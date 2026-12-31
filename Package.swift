@@ -5,7 +5,7 @@ let package = Package(
     name: "Taalam",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "Taalam"),
+        .executableTarget(name: "Taalam", resources: [.process("Art")]),
         .testTarget(name: "TaalamTests", dependencies: ["Taalam"])
     ]
 )
