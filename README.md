@@ -17,7 +17,7 @@ swift run -c release Taalam
 3. Tap gently beside the trackpad. Raise **Sensitivity** for missed taps or lower it for extra hits. Use **Swap sides** if the drums are consistently reversed.
 4. Choose **Stop tapping** or quit with Command-Q. The app also stops listening when it loses focus.
 
-Press Space to start or stop tapping. Open **Customize Taalam** with the music note to change the running app’s Dock icon, adjust sensitivity or swap sides. Start with **Sensitivity** at 50%. While listening, Taalam ignores sensor hits for 250 ms after a key press, click, scroll or gesture in its window. It uses local event timing without reading typed text. Clicking a drum directly still plays its preview.
+Press Space to start or stop tapping. Open **Customize Taalam** with the music note to change the running app’s Dock icon, adjust sensitivity or swap sides. Start with **Sensitivity** at 50%. While listening, hold **left ⌘** to damp the Bayan or **right ⌘** to damp the Dayan. Hold both to damp both drums. Press after a strike to shorten the ring, or keep holding for short strokes. Swap sides changes tap locations. The keys follow the drum names. Taalam ignores sensor hits for 50 ms on Command press and release and 250 ms for other keyboard, mouse and gesture events. It checks Command key state without reading typed text. Clicking a drum directly still plays its preview.
 
 ## Architecture
 

@@ -5,6 +5,9 @@ final class DrumAudio {
     private let engine = AVAudioEngine()
     private let players = (0..<12).map { _ in AVAudioPlayerNode() }
     private var next = 0
+    private var active: [AVAudioPlayerNode: Drum] = [:]
+    private var fades: [AVAudioPlayerNode: Task<Void, Never>] = [:]
+    private var damped: Set<Drum> = []
     private var sounds: [Drum: [AVAudioPCMBuffer]] = [:]
     private var variation: [Drum: Int] = [:]
 
@@ -33,12 +36,43 @@ final class DrumAudio {
         let buffer = try nextSound(strike.drum)
         let player = players[next]
         next = (next + 1) % players.count
+        fades.removeValue(forKey: player)?.cancel()
+        active[player] = strike.drum
         player.pan = strike.drum == .bayan ? -0.18 : 0.18
         player.volume = strike.velocity
         player.scheduleBuffer(buffer, at: nil, options: .interrupts)
+        if damped.contains(strike.drum) { fade(player, after: 35) }
+    }
+
+    func setDamped(_ drum: Drum, _ held: Bool) {
+        guard held else {
+            damped.remove(drum)
+            return
+        }
+        guard damped.insert(drum).inserted else { return }
+        for (player, side) in active where side == drum && fades[player] == nil {
+            fade(player, after: 0)
+        }
+    }
+
+    private func fade(_ player: AVAudioPlayerNode, after milliseconds: Int) {
+        let volume = player.volume
+        fades[player] = Task {
+            if milliseconds > 0 { try? await Task.sleep(for: .milliseconds(milliseconds)) }
+            for step in (0..<10).reversed() {
+                guard !Task.isCancelled else { return }
+                let gain = Float(step) / 10
+                player.volume = volume * gain * gain
+                try? await Task.sleep(for: .milliseconds(3))
+            }
+        }
     }
 
     func stop() {
+        for task in fades.values { task.cancel() }
+        fades.removeAll()
+        active.removeAll()
+        damped.removeAll()
         for player in players { player.stop() }
         engine.stop()
     }

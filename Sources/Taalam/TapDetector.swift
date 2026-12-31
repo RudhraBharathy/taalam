@@ -28,9 +28,9 @@ struct TapDetector {
     private var recentLateralPeak = 0.0
     private var weight = 0.0
 
-    mutating func suppressInput(at time: Double) {
+    mutating func suppressInput(at time: Double, commandKey: Bool = false) {
         weight = 0
-        ignoreUntil = time + 0.25
+        ignoreUntil = max(ignoreUntil, time + (commandKey ? 0.05 : 0.25))
     }
 
     mutating func read(_ sample: SIMD3<Double>, at time: Double, threshold: Double) -> Strike? {

@@ -202,3 +202,18 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
         #expect(Array(UnsafeBufferPointer(start: data[0], count: 512)) == sounds[index])
     }
 }
+
+@Test func commandTransitionsRejectKeyMotionButAllowHeldTaps() {
+    var detector = TapDetector()
+    let hits = (0..<400).compactMap { index in
+        let time = Double(index) / 800
+        if index == 15 || index == 160 { detector.suppressInput(at: time, commandKey: true) }
+        let x = switch index {
+        case 10, 18, 165, 230: 0.05
+        case 80: -0.05
+        default: 0.0
+        }
+        return detector.read(SIMD3(x, 0, 1), at: time, threshold: 0.018)
+    }
+    #expect(hits.map(\.drum) == [.bayan, .dayan])
+}

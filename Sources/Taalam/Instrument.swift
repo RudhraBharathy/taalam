@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import Carbon.HIToolbox
 
 @MainActor @Observable
 final class Instrument {
@@ -36,16 +37,25 @@ final class Instrument {
                 .systemDefined
             ]
             if let monitor = NSEvent.addLocalMonitorForEvents(matching: inputs, handler: { [weak self] event in
-                self?.detector.suppressInput(at: ProcessInfo.processInfo.systemUptime)
+                let commandKey = event.type == .flagsChanged &&
+                    (event.keyCode == kVK_Command || event.keyCode == kVK_RightCommand)
+                self?.detector.suppressInput(at: ProcessInfo.processInfo.systemUptime, commandKey: commandKey)
+                if commandKey { self?.updateDamping() }
                 return event
             }) {
                 removeInputMonitor = { NSEvent.removeMonitor(monitor) }
             }
+            updateDamping()
             detector.suppressInput(at: ProcessInfo.processInfo.systemUptime)
         } catch {
             stop()
             self.error = error.localizedDescription
         }
+    }
+
+    private func updateDamping() {
+        audio.setDamped(.bayan, CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(kVK_Command)))
+        audio.setDamped(.dayan, CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(kVK_RightCommand)))
     }
 
     func checkStream() {
