@@ -15,39 +15,53 @@ struct Strike {
 
 struct TapDetector {
     private var baseline: SIMD3<Double>?
+    private var previous = SIMD3<Double>.zero
     private var lastTime = -Double.infinity
-    private var onset = -Double.infinity
+    private var lastHit = -Double.infinity
     private var peak = 0.0
-    private var lateral = 0.0
+    private var impulse = SIMD3<Double>.zero
+    private var weight = 0.0
 
     mutating func read(_ sample: SIMD3<Double>, at time: Double, threshold: Double) -> Strike? {
-        defer { lastTime = time }
+        defer {
+            lastTime = time
+            previous = sample
+        }
         guard let baseline, time - lastTime < 0.05 else {
             self.baseline = sample
-            peak = 0
-            onset = -Double.infinity
+            weight = 0
+            lastHit = -Double.infinity
             return nil
         }
 
         let delta = sample - baseline
+        let step = sample - previous
         let magnitude = simd_length(delta)
-        let elapsed = time - onset
-        if peak == 0 {
+        let elapsed = time - lastHit
+        if weight == 0 {
             self.baseline = baseline + delta * 0.04
-            guard elapsed >= 0.065, magnitude >= threshold else { return nil }
-            onset = time
+            // The chassis can keep vibrating for 250 ms. A new tap has a sharper onset.
+            let minimumStep = elapsed < 0.25 ? 0.005 : 0.002
+            guard elapsed >= 0.10, simd_length(step) >= minimumStep else { return nil }
             peak = magnitude
-            lateral = delta.x
+            impulse = step
+            weight = 1
             return nil
         }
 
-        // Favor the first sideways impulse over the vibration that follows it.
+        // HID delivers reports in batches. Weight by sample order over ~15 ms at 800 Hz.
+        weight *= 0.66
+        impulse += step * weight
         peak = max(peak, magnitude)
-        lateral += delta.x * exp(-elapsed / 0.003)
-        guard elapsed >= 0.008 else { return nil }
-        defer { peak = 0 }
-        guard abs(lateral) > 0.002 else { return nil }
-        return Strike(drum: lateral < 0 ? .bayan : .dayan,
+        guard weight < 0.01 else { return nil }
+        weight = 0
+        guard peak >= threshold else { return nil }
+        lastHit = time
+        // With weak lateral motion, right taps had a larger rearward impulse relative to vertical.
+        let right = abs(impulse.x) >= 0.002
+            ? impulse.x > 0
+            : -impulse.y > 0.08 * abs(impulse.z)
+        return Strike(drum: right ? .dayan : .bayan,
                       velocity: Float(min(1, 0.25 + peak * 5)))
     }
 }

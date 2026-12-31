@@ -32,11 +32,11 @@ flowchart LR
 | Component | Responsibility |
 | --- | --- |
 | `Accelerometer.swift` | Match the SPU accelerometer and read 22-byte reports. Request a 1,250 µs interval and restore the previous setting on normal shutdown if unchanged. |
-| `TapDetector.swift` | Track the resting position. Use the first 8 ms of lateral motion to estimate side and the peak acceleration to set volume. Ignore rebounds for 65 ms from onset. |
+| `TapDetector.swift` | Estimate side from lateral motion, using the Y and Z axes when X is weak. Peak acceleration sets volume. Ignore rebounds for 100 ms after a hit, then require a sharper onset until 250 ms. |
 | `DrumAudio.swift` | Prepare two mono PCM buffers once and rotate through 12 player nodes so hits can overlap. |
 | `Instrument.swift`, `TaalamApp.swift`, `DrumHead.swift` | Manage listening, route hits to audio, show counters and provide SwiftUI controls. |
 
-The first version uses only the accelerometer. The gyroscope is worth testing if measured side accuracy is poor. There is no wait for a double-tap gesture. The 8 ms analysis window is only one part of the total delay.
+The accelerometer delivers readings in batches. The detector uses 13 readings (about 15 ms at 800 Hz) to capture each attack. The analysis window is only one part of the total delay. The thresholds were calibrated on one MacBook and may vary with the surface underneath it.
 
 ## Verify
 

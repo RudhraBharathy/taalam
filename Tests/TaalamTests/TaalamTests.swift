@@ -21,6 +21,29 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     #expect(strikes.last?.velocity == 1)
 }
 
+@Test func lateReboundDoesNotTriggerTheOtherDrum() {
+    var samples = Array(repeating: 0.0, count: 280)
+    samples[20] = -0.08
+    samples[76] = 0.03
+    for i in 0...10 {
+        samples[130 + i] = Double(i) * 0.004
+        samples[150 - i] = Double(i) * 0.004
+    }
+    samples[220] = 0.04
+    #expect(replay(samples).map(\.drum) == [.bayan, .dayan])
+}
+
+@Test func weakLateralMotionInBatchedReports() {
+    for (y, drum) in [(0.0, Drum.bayan), (-0.004, Drum.dayan)] {
+        var detector = TapDetector()
+        let hits = (0..<32).compactMap { index in
+            let sample = index == 8 ? SIMD3(0.0001, y, 0.03) : .zero
+            return detector.read(sample, at: Double(index / 8) * 0.01, threshold: 0.018)
+        }
+        #expect(hits.map(\.drum) == [drum])
+    }
+}
+
 @Test func noiseAndSensitivity() {
     let samples = (0..<100).map { $0 == 25 ? 0.01 : 0.0 }
     #expect(replay(samples).isEmpty)
