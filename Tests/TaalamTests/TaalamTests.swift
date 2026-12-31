@@ -184,7 +184,7 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
 
 @MainActor @Test func distinctDrumBuffers() throws {
     let sounds = try [Drum.bayan, .dayan].map { drum in
-        let buffer = DrumAudio.sound(drum)
+        let buffer = try #require(DrumAudio.sound(drum))
         let data = try #require(buffer.floatChannelData)
         let samples = UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength))
         #expect(samples.allSatisfy { abs($0) < 1 })

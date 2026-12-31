@@ -28,7 +28,21 @@ final class Accelerometer {
         guard status == kIOReturnSuccess else { throw SensorError.open(status) }
         self.device = device
         buffer = .allocate(capacity: 22)
-        driver = match("AppleSPUHIDDriver")
+        var iterator: io_iterator_t = 0
+        var matchedDriver: io_service_t = 0
+        if IORegistryEntryCreateIterator(service, kIOServicePlane, IOOptionBits(kIORegistryIterateRecursively), &iterator) == KERN_SUCCESS {
+            defer { IOObjectRelease(iterator) }
+            var entry = IOIteratorNext(iterator)
+            while entry != 0 {
+                if IOObjectConformsTo(entry, "AppleSPUHIDDriver") != 0 {
+                    matchedDriver = entry
+                    break
+                }
+                IOObjectRelease(entry)
+                entry = IOIteratorNext(iterator)
+            }
+        }
+        driver = matchedDriver
         let key = "ReportInterval" as CFString
         if driver != 0,
            let interval = IORegistryEntryCreateCFProperty(driver, key, nil, 0)?.takeRetainedValue() as? NSNumber {

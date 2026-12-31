@@ -81,7 +81,7 @@ struct TapDetector {
         weight = 0
         guard peakStep >= (ringing ? 0.0075 : 0.006) else { return nil }
 
-        // Isolated key presses had sideways motion but very little rearward travel.
+        // Key presses had sideways motion but very little rearward travel.
         let strongX = abs(impulse.x) >= 0.002
         if strongX && -impulse.y < 0.12 * abs(impulse.z) { return nil }
         // With weak lateral motion, right taps had a larger rearward impulse relative to vertical.
