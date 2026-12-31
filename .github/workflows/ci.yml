@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -36,8 +37,16 @@ jobs:
       - name: Package app and DMG
         env:
           BUILD_NUMBER: ${{ github.run_number }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            app_version="${REF_NAME#v}"
+          else
+            app_version="0.1.0"
+          fi
 
           bin_dir="$(swift build -c release --arch arm64 --show-bin-path)"
           staging_dir="dist/dmg"
@@ -66,7 +75,7 @@ jobs:
             <key>CFBundlePackageType</key>
             <string>APPL</string>
             <key>CFBundleShortVersionString</key>
-            <string>0.1.0</string>
+            <string>${app_version}</string>
             <key>CFBundleVersion</key>
             <string>${BUILD_NUMBER}</string>
             <key>LSApplicationCategoryType</key>
@@ -95,3 +104,37 @@ jobs:
           path: dist/Taalam-macOS-arm64.dmg
           archive: false
           if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build-dmg
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download DMG
+        uses: actions/download-artifact@v8
+        with:
+          name: Taalam-macOS-arm64.dmg
+          path: dist
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          dmg_path="dist/Taalam-macOS-arm64.dmg"
+          if gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${dmg_path}" --repo "${REPO}" --clobber
+          else
+            gh release create "${TAG}" "${dmg_path}" \
+              --repo "${REPO}" \
+              --title "Taalam ${TAG}" \
+              --generate-notes \
+              --verify-tag
+          fi
