@@ -97,6 +97,7 @@ struct InstrumentView: View {
 
     private var instruction: String {
         if let error = instrument.error { return error }
+        if let warning = instrument.sensorWarning { return warning }
         if instrument.ready { return "Listening. Tap gently on either side of the trackpad." }
         if instrument.listening { return "Waiting for the accelerometer…" }
         return "Click a drum to preview it, or start listening to play on the palm rests."
@@ -114,7 +115,7 @@ struct InstrumentView: View {
                     .keyframeAnimator(initialValue: 1.0, trigger: count) { view, scale in
                         view.scaleEffect(scale)
                     } keyframes: { _ in
-                        LinearKeyframe(0.96, duration: 0.035)
+                        LinearKeyframe(count == 0 ? 1 : 0.96, duration: 0.035)
                         CubicKeyframe(1, duration: 0.14)
                     }
                 Text(drum.name).font(.system(size: 25, weight: .semibold, design: .serif))

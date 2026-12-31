@@ -13,6 +13,7 @@ final class Instrument {
     var sensitivity = 0.5
     var swap = false
     var listening: Bool { sensor != nil }
+    var sensorWarning: String? { sensor?.intervalWarning }
 
     func start() {
         guard !listening else { return }

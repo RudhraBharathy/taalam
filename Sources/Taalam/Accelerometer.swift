@@ -10,6 +10,7 @@ final class Accelerometer {
     private let previousInterval: NSNumber?
     private let onSample: (SIMD3<Double>, Double) -> Void
     private(set) var lastReport: Double?
+    let intervalWarning: String?
 
     init(onSample: @escaping (SIMD3<Double>, Double) -> Void) throws {
         self.onSample = onSample
@@ -30,12 +31,20 @@ final class Accelerometer {
         driver = match("AppleSPUHIDDriver")
         let key = "ReportInterval" as CFString
         if driver != 0,
-           let interval = IORegistryEntryCreateCFProperty(driver, key, nil, 0)?.takeRetainedValue() as? NSNumber,
-           interval.intValue != 1250,
-           IORegistryEntrySetCFProperty(driver, key, 1250 as NSNumber) == kIOReturnSuccess {
-            previousInterval = interval
+           let interval = IORegistryEntryCreateCFProperty(driver, key, nil, 0)?.takeRetainedValue() as? NSNumber {
+            if interval.intValue == 1250 {
+                previousInterval = nil
+                intervalWarning = nil
+            } else if IORegistryEntrySetCFProperty(driver, key, 1250 as NSNumber) == kIOReturnSuccess {
+                previousInterval = interval
+                intervalWarning = nil
+            } else {
+                previousInterval = nil
+                intervalWarning = "Could not set the accelerometer rate. Tap detection may be unreliable."
+            }
         } else {
             previousInterval = nil
+            intervalWarning = "Could not set the accelerometer rate. Tap detection may be unreliable."
         }
 
         IOHIDDeviceRegisterInputReportCallback(device, buffer, 22, { context, status, _, _, _, bytes, length in
