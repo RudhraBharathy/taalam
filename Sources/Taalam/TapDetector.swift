@@ -22,6 +22,7 @@ struct TapDetector {
     private var peak = 0.0
     private var peakStep = 0.0
     private var impulse = SIMD3<Double>.zero
+    private var recentLateralPeak = 0.0
     private var weight = 0.0
 
     mutating func suppressInput(at time: Double) {
@@ -37,6 +38,7 @@ struct TapDetector {
         guard let baseline, time - lastTime < 0.05 else {
             self.baseline = sample
             weight = 0
+            recentLateralPeak = 0
             lastImpact = -Double.infinity
             return nil
         }
@@ -46,13 +48,20 @@ struct TapDetector {
         let magnitude = simd_length(delta)
         let change = simd_length(step)
         let elapsed = time - lastImpact
+        let ringing = elapsed < 0.25
+        // At 800 Hz the previous sideways peak halves in about 43 ms.
+        let lateral = abs(step.x)
+        let onset = ringing ? lateral : change
+        let minimumStep = ringing ? max(0.002, recentLateralPeak * 0.6) : 0.002
+        recentLateralPeak = max(lateral, recentLateralPeak * 0.98)
+
+        // Vertical vibration can persist into the next stroke and obscure its direction.
+        let sharpness = ringing ? hypot(step.x, step.y) : change
         if weight == 0 {
             self.baseline = baseline + delta * 0.04
-            // The chassis can keep vibrating for 250 ms. A new tap has a sharper onset.
-            let minimumStep = elapsed < 0.25 ? 0.005 : 0.002
-            guard time >= ignoreUntil, elapsed >= 0.10, change >= minimumStep else { return nil }
+            guard time >= ignoreUntil, elapsed >= 0.065, onset >= minimumStep else { return nil }
             peak = magnitude
-            peakStep = change
+            peakStep = sharpness
             impulse = step
             weight = 1
             return nil
@@ -62,16 +71,16 @@ struct TapDetector {
         weight *= 0.66
         impulse += step * weight
         peak = max(peak, magnitude)
-        peakStep = max(peakStep, change)
+        peakStep = max(peakStep, sharpness)
         guard weight < 0.01 else { return nil }
         weight = 0
         // Even a muted impact can ring louder than its onset at low sensitivity.
         if peak >= min(threshold, 0.018) { lastImpact = time }
-        guard peak >= threshold, peakStep >= (elapsed < 0.25 ? 0.008 : 0.006) else { return nil }
+        guard peak >= threshold, peakStep >= (ringing ? 0.0075 : 0.006) else { return nil }
 
         // Isolated key presses had sideways motion but very little rearward travel.
         let strongX = abs(impulse.x) >= 0.002
-        if elapsed >= 0.25 && strongX && -impulse.y < 0.12 * abs(impulse.z) { return nil }
+        if !ringing && strongX && -impulse.y < 0.12 * abs(impulse.z) { return nil }
         // With weak lateral motion, right taps had a larger rearward impulse relative to vertical.
         let right = strongX
             ? impulse.x > 0

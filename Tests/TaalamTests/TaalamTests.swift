@@ -21,6 +21,17 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     #expect(strikes.last?.velocity == 1)
 }
 
+@Test func fastStrokesCanAlternateOrRepeatWhileTheChassisRings() {
+    var samples = Array(repeating: 0.0, count: 500)
+    for (index, side) in [-1.0, 1, -1, -1, 1, 1].enumerated() {
+        let start = 20 + index * 72
+        samples[start] = side * 0.04
+        samples[start + 1] = side * 0.07
+        samples[start + 16] = -side * 0.02
+    }
+    #expect(replay(samples).map(\.drum) == [.bayan, .dayan, .bayan, .bayan, .dayan, .dayan])
+}
+
 @Test func lateReboundDoesNotTriggerTheOtherDrum() {
     var samples = Array(repeating: 0.0, count: 280)
     samples[20] = -0.08
