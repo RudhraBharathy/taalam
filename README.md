@@ -13,7 +13,7 @@ swift run -c release Taalam
 ```
 
 1. Set the MacBook on a stable surface. Click each drum to preview its sound.
-2. Choose **Start tapping** and wait for **Listening**. Each session resets the counters. Keep Taalam in the foreground.
+2. Choose **Start tapping** and wait for **Listening**. Keep Taalam in the foreground.
 3. Tap gently beside the trackpad. Raise **Sensitivity** for missed taps or lower it for extra hits. Use **Swap sides** if the drums are consistently reversed.
 4. Choose **Stop tapping** or quit with Command-Q. The app also stops listening when it loses focus.
 
@@ -36,7 +36,7 @@ flowchart LR
 | `Accelerometer.swift` | Match the SPU accelerometer and read 22-byte reports. Request a 1,250 µs interval and restore the previous setting on shutdown, including Ctrl+C and SIGTERM, if unchanged. |
 | `TapDetector.swift` | Check how sharply acceleration changes to reject slow vibrations. Wait 65 ms after each detected hit. Reject weaker same-side rebounds in the first 110 ms, and until 250 ms look for a fresh sideways impact above the fading vibration. Estimate side from lateral motion, using the Y and Z axes when X is weak. Peak acceleration sets volume. |
 | `DrumAudio.swift` | Prepare two mono PCM buffers once and rotate through 12 player nodes so hits can overlap. |
-| `Instrument.swift`, `TaalamApp.swift`, `Art/` | Manage listening, route hits to audio, show counters and provide SwiftUI controls. |
+| `Instrument.swift`, `TaalamApp.swift`, `Art/` | Manage listening, route hits to audio, provide SwiftUI controls. |
 
 The accelerometer delivers readings in batches. The detector uses 13 readings (about 15 ms at 800 Hz) to capture each attack. The analysis window is only one part of the total delay. The thresholds were calibrated on one MacBook and may vary with the surface underneath it.
 
@@ -51,6 +51,6 @@ swift test -q --disable-xctest -Xswiftc -F"$frameworks" \
   -Xlinker -rpath -Xlinker "$frameworks/../usr/lib"
 ```
 
-The tests use synthetic motion and generated audio. For a physical check, make ten slow left taps, note both counters, then make ten right taps. Press Shift and click blank space in the window. Both counters should stay at ten. Finally try alternating taps. Desk vibrations and speaker feedback may still register as impacts. Use headphones to isolate speaker feedback.
+The tests use synthetic motion and generated audio. For a physical check, make ten slow left taps, then ten right taps. Listen for one bass sound per left tap and one treble sound per right tap with Swap sides off. Press Shift and click blank space in the window. Both drums should stay silent. Finally try alternating taps. Desk vibrations and speaker feedback may still register as impacts. Use headphones to isolate speaker feedback.
 
 The sensor measures the whole chassis. Simultaneous strokes cannot be separated by this detector. Side accuracy, repeat speed and tap-to-sound latency need live measurements before adding recorded tabla strokes or other instruments.

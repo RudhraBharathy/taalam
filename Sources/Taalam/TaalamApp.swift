@@ -70,6 +70,7 @@ struct InstrumentView: View {
                 pad(.bayan, side: instrument.swap ? "Right" : "Left")
                 pad(.dayan, side: instrument.swap ? "Left" : "Right")
             }
+            .padding(.bottom, 16)
             Button {
                 if instrument.listening { instrument.stop() } else { instrument.start() }
             } label: {
@@ -134,31 +135,18 @@ struct InstrumentView: View {
     }
 
     private func pad(_ drum: Drum, side: String) -> some View {
-        let count = instrument.hits[drum, default: 0]
-        let tally = count == 1 ? "1 hit" : "\(count) hits"
-        return Button {
+        Button {
             instrument.play(drum)
         } label: {
             VStack(spacing: 0) {
                 Image(nsImage: artwork(drum.name)).resizable()
                     .frame(width: drum == .bayan ? 297.5 : 254, height: 258)
-                    .keyframeAnimator(initialValue: 1.0, trigger: count) { view, scale in
-                        view.scaleEffect(scale)
-                    } keyframes: { _ in
-                        LinearKeyframe(count == 0 ? 1 : 0.96, duration: 0.035)
-                        CubicKeyframe(1, duration: 0.14)
-                    }
                 Text(drum.name).font(.system(size: 25, weight: .semibold, design: .serif))
-                Text("\(side) · \(drum == .bayan ? "Bass" : "Treble")   /   \(tally)")
-                    .font(.caption)
-                    .monospacedDigit()
             }
-
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Play \(drum.name), \(side) palm rest")
-        .accessibilityValue(tally)
     }
 
     private var customization: some View {
