@@ -1,0 +1,49 @@
+import Testing
+@testable import Taalam
+
+private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] {
+    var detector = TapDetector()
+    return samples.enumerated().compactMap { index, x in
+        detector.read(SIMD3(x - 0.02, 0.08, -0.99), at: Double(index) / 800, threshold: threshold)
+    }
+}
+
+@Test func alternatingTapsWithBounce() {
+    var samples = Array(repeating: 0.0, count: 800)
+    for i in stride(from: 20, to: 800, by: 100) {
+        samples[i] = i % 200 == 20 ? -0.045 : 0.2
+        samples[i + 2] = -samples[i] / 2
+        samples[i + 16] = -samples[i]
+    }
+    let strikes = replay(samples)
+    #expect(strikes.map(\.drum) == [.bayan, .dayan, .bayan, .dayan, .bayan, .dayan, .bayan, .dayan])
+    #expect(strikes.first?.velocity == 0.475)
+    #expect(strikes.last?.velocity == 1)
+}
+
+@Test func noiseAndSensitivity() {
+    let samples = (0..<100).map { $0 == 25 ? 0.01 : 0.0 }
+    #expect(replay(samples).isEmpty)
+    #expect(replay(samples, threshold: 0.008).map(\.drum) == [.dayan])
+    #expect(replay((0..<800).map { Double($0) / 8000 }).isEmpty)
+}
+
+@Test func interruptedAttack() {
+    var detector = TapDetector()
+    for (time, x) in [(0.0, 0.0), (0.002, -0.05), (1.0, 0.0), (1.01, 0.0)] {
+        #expect(detector.read(SIMD3(x, 0, 1), at: time, threshold: 0.02) == nil)
+    }
+}
+
+@MainActor @Test func distinctDrumBuffers() throws {
+    let sounds = try [Drum.bayan, .dayan].map { drum in
+        let buffer = DrumAudio.sound(drum)
+        let data = try #require(buffer.floatChannelData)
+        let samples = UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength))
+        #expect(samples.allSatisfy { abs($0) < 1 })
+        #expect(samples.contains { abs($0) > 0.1 })
+        #expect(abs(try #require(samples.last)) < 0.001)
+        return Array(samples.prefix(512))
+    }
+    #expect(sounds[0] != sounds[1])
+}
