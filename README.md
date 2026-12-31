@@ -17,6 +17,8 @@ swift run -c release Taalam
 3. Tap gently beside the trackpad. Raise **Sensitivity** for missed taps or lower it for extra hits. Use **Swap sides** if the drums are consistently reversed.
 4. Choose **Stop listening** or quit with Command-Q. The app also stops listening when it loses focus.
 
+Start with **Sensitivity** at 50%. While listening, Taalam ignores sensor hits for 250 ms after a key press, click, scroll or gesture in its window. It uses local event timing without reading typed text. Clicking a drum directly still plays its preview.
+
 ## Architecture
 
 ```mermaid
@@ -32,7 +34,7 @@ flowchart LR
 | Component | Responsibility |
 | --- | --- |
 | `Accelerometer.swift` | Match the SPU accelerometer and read 22-byte reports. Request a 1,250 µs interval and restore the previous setting on normal shutdown if unchanged. |
-| `TapDetector.swift` | Estimate side from lateral motion, using the Y and Z axes when X is weak. Peak acceleration sets volume. Ignore rebounds for 100 ms after a hit, then require a sharper onset until 250 ms. |
+| `TapDetector.swift` | Check how sharply acceleration changes to reject slow vibrations. Ignore rebounds for 100 ms and require a sharper impact until 250 ms. Estimate side from lateral motion, using the Y and Z axes when X is weak. Peak acceleration sets volume. |
 | `DrumAudio.swift` | Prepare two mono PCM buffers once and rotate through 12 player nodes so hits can overlap. |
 | `Instrument.swift`, `TaalamApp.swift`, `DrumHead.swift` | Manage listening, route hits to audio, show counters and provide SwiftUI controls. |
 
@@ -49,13 +51,13 @@ swift test -q --disable-xctest -Xswiftc -F"$frameworks" \
   -Xlinker -rpath -Xlinker "$frameworks/../usr/lib"
 ```
 
-The tests use synthetic motion and generated audio. For a first physical check, make ten slow left taps, note both counters, then make ten right taps. Count misses, extra hits and wrong-side hits separately. Finally try alternating taps. Typing, desk vibrations and speaker feedback may register as impacts. Use headphones to isolate speaker feedback.
+The tests use synthetic motion and generated audio. For a physical check, make ten slow left taps, note both counters, then make ten right taps. Press Shift and click blank space in the window. Both counters should stay at ten. Finally try alternating taps. Desk vibrations and speaker feedback may still register as impacts. Use headphones to isolate speaker feedback.
 
 The sensor measures the whole chassis. Simultaneous strokes cannot be separated by this detector. Side accuracy, repeat speed and tap-to-sound latency need live measurements before adding recorded tabla strokes or other instruments.
 
 ## References
 
-- [MacTap](https://github.com/jaskirat1616/mactap-app) uses lateral acceleration to infer the side of a knock.
+- [MacTap’s detector](https://github.com/jaskirat1616/mactap-app/blob/main/MacTap/Sources/TapDetector.swift) informed the typing suppression and side detection. Taalam checks local input events and keeps individual strokes separate for rhythm playing.
 - [apple-silicon-accelerometer](https://github.com/olvvier/apple-silicon-accelerometer) documents the unofficial SPU report format. Its availability may change with hardware or macOS.
 - [AppleSPUAccelerometer](https://github.com/section9-lab/AppleSPUAccelerometer) illustrates Swift impact detection and filtering.
 - [AVAudioPlayerNode](https://developer.apple.com/documentation/avfaudio/avaudioplayernode) describes scheduling prepared audio buffers.

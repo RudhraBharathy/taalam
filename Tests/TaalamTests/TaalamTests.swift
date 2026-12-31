@@ -44,6 +44,38 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     }
 }
 
+@Test func slowReboundAndTrackpadPulseStaySilent() {
+    var samples = Array(repeating: 0.0, count: 600)
+    samples[20] = -0.08
+    for i in 0...10 {
+        samples[135 + i] = Double(i) * 0.007
+        samples[155 - i] = Double(i) * 0.007
+        samples[450 + i] = Double(i) * 0.005
+        samples[470 - i] = Double(i) * 0.005
+    }
+    #expect(replay(samples).map(\.drum) == [.bayan])
+}
+
+@Test func keyboardImpactWithLittleRearwardMotion() {
+    var detector = TapDetector()
+    let hits = (0..<40).compactMap { index in
+        let sample = index == 8 ? SIMD3(0.03, -0.001, 0.05) : .zero
+        return detector.read(sample, at: Double(index) / 800, threshold: 0.018)
+    }
+    #expect(hits.isEmpty)
+}
+
+@Test func localInputCancelsPendingHitAndExtendsQuietTime() {
+    var detector = TapDetector()
+    let hits = (0..<400).compactMap { index in
+        let time = Double(index) / 800
+        if index == 15 || index == 100 { detector.suppressInput(at: time) }
+        let x = [10, 50, 250, 330].contains(index) ? 0.05 : 0
+        return detector.read(SIMD3(x, 0, 1), at: time, threshold: 0.018)
+    }
+    #expect(hits.map(\.drum) == [.dayan])
+}
+
 @Test func noiseAndSensitivity() {
     let samples = (0..<100).map { $0 == 25 ? 0.01 : 0.0 }
     #expect(replay(samples).isEmpty)

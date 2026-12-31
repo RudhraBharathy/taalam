@@ -1,10 +1,11 @@
-import Foundation
+import AppKit
 import Observation
 
 @MainActor @Observable
 final class Instrument {
     private let audio = DrumAudio()
     @ObservationIgnored private var detector = TapDetector()
+    @ObservationIgnored private var removeInputMonitor: (() -> Void)?
     private var sensor: Accelerometer?
     private(set) var ready = false
     private(set) var error: String?
@@ -27,6 +28,17 @@ final class Instrument {
                     play(swap ? strike.drum.opposite : strike.drum, velocity: strike.velocity)
                 }
             }
+            let inputs: NSEvent.EventTypeMask = [
+                .keyDown, .keyUp, .flagsChanged, .leftMouseDown, .leftMouseUp,
+                .rightMouseDown, .rightMouseUp, .scrollWheel, .gesture, .pressure
+            ]
+            if let monitor = NSEvent.addLocalMonitorForEvents(matching: inputs, handler: { [weak self] event in
+                self?.detector.suppressInput(at: ProcessInfo.processInfo.systemUptime)
+                return event
+            }) {
+                removeInputMonitor = { NSEvent.removeMonitor(monitor) }
+            }
+            detector.suppressInput(at: ProcessInfo.processInfo.systemUptime)
             hits = [:]
         } catch {
             stop()
@@ -53,6 +65,8 @@ final class Instrument {
     }
 
     func stop() {
+        removeInputMonitor?()
+        removeInputMonitor = nil
         sensor = nil
         ready = false
         audio.stop()
