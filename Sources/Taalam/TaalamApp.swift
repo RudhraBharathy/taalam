@@ -122,7 +122,8 @@ struct InstrumentView: View {
     }
 
     private func artwork(_ name: String) -> NSImage {
-        guard let url = Bundle.module.url(forResource: name, withExtension: "png"),
+        let bundle = Bundle.main.bundleURL.pathExtension == "app" ? Bundle.main : Bundle.module
+        guard let url = bundle.url(forResource: name, withExtension: "png"),
               let image = NSImage(contentsOf: url) else {
             assertionFailure("Missing artwork: \(name)")
             return NSImage()
