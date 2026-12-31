@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import Carbon.HIToolbox
+import IOKit.hidsystem
 
 @MainActor @Observable
 final class Instrument {
@@ -40,12 +41,12 @@ final class Instrument {
                 let commandKey = event.type == .flagsChanged &&
                     (event.keyCode == kVK_Command || event.keyCode == kVK_RightCommand)
                 self?.detector.suppressInput(at: ProcessInfo.processInfo.systemUptime, commandKey: commandKey)
-                if commandKey { self?.updateDamping() }
+                if commandKey { self?.updateDamping(event.modifierFlags) }
                 return event
             }) {
                 removeInputMonitor = { NSEvent.removeMonitor(monitor) }
             }
-            updateDamping()
+            updateDamping(NSEvent.modifierFlags)
             detector.suppressInput(at: ProcessInfo.processInfo.systemUptime)
         } catch {
             stop()
@@ -53,9 +54,15 @@ final class Instrument {
         }
     }
 
-    private func updateDamping() {
-        audio.setDamped(.bayan, CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(kVK_Command)))
-        audio.setDamped(.dayan, CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(kVK_RightCommand)))
+    private func updateDamping(_ flags: NSEvent.ModifierFlags) {
+        for drum in [Drum.bayan, .dayan] {
+            audio.setDamped(drum, Self.commandHeld(for: drum, flags: flags))
+        }
+    }
+
+    nonisolated static func commandHeld(for drum: Drum, flags: NSEvent.ModifierFlags) -> Bool {
+        let mask = drum == .bayan ? NX_DEVICELCMDKEYMASK : NX_DEVICERCMDKEYMASK
+        return flags.rawValue & UInt(mask) != 0
     }
 
     func checkStream() {

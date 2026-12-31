@@ -1,3 +1,4 @@
+import AppKit
 import Testing
 @testable import Taalam
 
@@ -216,4 +217,13 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
         return detector.read(SIMD3(x, 0, 1), at: time, threshold: 0.018)
     }
     #expect(hits.map(\.drum) == [.bayan, .dayan])
+}
+
+@Test func commandFlagsTrackEachDrumIndependently() {
+    for (raw, expected) in [(0x100010, [Drum.dayan]), (0x100018, [.bayan, .dayan]),
+                            (0x100008, [.bayan]), (0, [])] {
+        let flags = NSEvent.ModifierFlags(rawValue: UInt(raw))
+        let held = [Drum.bayan, .dayan].filter { Instrument.commandHeld(for: $0, flags: flags) }
+        #expect(held == expected)
+    }
 }
