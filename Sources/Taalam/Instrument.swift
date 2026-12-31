@@ -65,7 +65,7 @@ final class Instrument {
         } catch {
             if fromSensor, let sensor {
                 DispatchQueue.main.async { [weak self, weak sensor] in
-                    guard let self, let sensor, self.sensor === sensor else { return }
+                    guard let self, let sensor, self.sensor === sensor, self.error != nil else { return }
                     self.stop()
                 }
             } else {

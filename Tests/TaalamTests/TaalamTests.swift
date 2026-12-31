@@ -55,7 +55,7 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     }
 }
 
-@Test func oppositeDirectionReboundDoesNotPlayOtherDrum() {
+@Test func oppositeDirectionKeyboardPulseDoesNotPlayOtherDrum() {
     var detector = TapDetector()
     let hits = (0..<160).compactMap { index in
         let sample: SIMD3<Double> = switch index {
@@ -66,6 +66,30 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
         return detector.read(sample, at: Double(index) / 800, threshold: 0.018)
     }
     #expect(hits.map(\.drum) == [.bayan])
+}
+
+@Test func fastZDominantTapsRepeatOnSameSide() {
+    for second in [92, 100] {
+        var detector = TapDetector()
+        let hits = (0..<170).compactMap { index in
+            let sample = index == 20 || index == second ? SIMD3(0.02, -0.01, 0.05) : .zero
+            return detector.read(sample, at: Double(index) / 800, threshold: 0.018)
+        }
+        #expect(hits.map(\.drum) == [.dayan, .dayan])
+    }
+}
+
+@Test func earlyOppositeSideTapIsAccepted() {
+    var detector = TapDetector()
+    let hits = (0..<160).compactMap { index in
+        let sample: SIMD3<Double> = switch index {
+        case 20: SIMD3(-0.03, -0.03, 0.03)
+        case 84: SIMD3(0.015, -0.01, 0.04)
+        default: .zero
+        }
+        return detector.read(sample, at: Double(index) / 800, threshold: 0.018)
+    }
+    #expect(hits.map(\.drum) == [.bayan, .dayan])
 }
 
 @Test func reportGapDoesNotEraseRecentImpact() {

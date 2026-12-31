@@ -9,7 +9,7 @@ struct TaalamApp: App {
         signals = [SIGINT, SIGTERM].map { signalNumber in
             signal(signalNumber, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: signalNumber, queue: .main)
-            source.setEventHandler { NSApp.terminate(nil) }
+            source.setEventHandler { NSApp?.terminate(nil) }
             source.resume()
             return source
         }
@@ -67,14 +67,14 @@ struct InstrumentView: View {
                 pad(.dayan, side: instrument.swap ? "Left" : "Right")
             }
             Text(instruction)
-                .foregroundStyle(instrument.error == nil ? ink : rust)
+                .foregroundStyle(instrument.error == nil && instrument.sensorWarning == nil ? ink : rust)
                 .multilineTextAlignment(.center)
                 .frame(minHeight: 34)
             Divider()
             HStack(spacing: 14) {
                 Slider(value: $instrument.sensitivity) { Text("Sensitivity") }
                     .frame(width: 270)
-                Text("\(Int(instrument.sensitivity * 100))%")
+                Text("\(Int((instrument.sensitivity * 100).rounded()))%")
                     .monospacedDigit()
                 Spacer()
                 Toggle("Swap sides", isOn: $instrument.swap)

@@ -18,11 +18,12 @@ struct TapDetector {
     private var previous = SIMD3<Double>.zero
     private var lastTime = -Double.infinity
     private var lastImpact = -Double.infinity
-    private var lastImpactStep = 0.0
+    private var lastImpactPlanarStep = 0.0
     private var lastImpactDrum: Drum?
     private var ignoreUntil = -Double.infinity
     private var peak = 0.0
     private var peakStep = 0.0
+    private var peakPlanarStep = 0.0
     private var impulse = SIMD3<Double>.zero
     private var recentLateralPeak = 0.0
     private var weight = 0.0
@@ -57,12 +58,14 @@ struct TapDetector {
         recentLateralPeak = max(lateral, recentLateralPeak * 0.98)
 
         // Vertical vibration can persist into the next stroke and obscure its direction.
-        let sharpness = ringing ? hypot(step.x, step.y) : change
+        let planarStep = hypot(step.x, step.y)
+        let sharpness = ringing ? planarStep : change
         if weight == 0 {
             self.baseline = baseline + delta * 0.04
             guard time >= ignoreUntil, elapsed >= 0.065, onset >= minimumStep else { return nil }
             peak = magnitude
             peakStep = sharpness
+            peakPlanarStep = planarStep
             impulse = step
             weight = 1
             return nil
@@ -73,6 +76,7 @@ struct TapDetector {
         impulse += step * weight
         peak = max(peak, magnitude)
         peakStep = max(peakStep, sharpness)
+        peakPlanarStep = max(peakPlanarStep, planarStep)
         guard weight < 0.01 else { return nil }
         weight = 0
         guard peakStep >= (ringing ? 0.0075 : 0.006) else { return nil }
@@ -86,11 +90,11 @@ struct TapDetector {
             : -impulse.y > 0.08 * abs(impulse.z)
         let drum: Drum = right ? .dayan : .bayan
         // Early, weaker same-side pulses are often chassis rebounds.
-        guard elapsed >= 0.11 || drum != lastImpactDrum || peakStep >= lastImpactStep * 0.5 else { return nil }
+        guard elapsed >= 0.11 || drum != lastImpactDrum || peakPlanarStep >= lastImpactPlanarStep * 0.5 else { return nil }
         // Even a muted impact can ring louder than its onset at low sensitivity.
         if peak >= min(threshold, 0.018) {
             lastImpact = time
-            lastImpactStep = peakStep
+            lastImpactPlanarStep = peakPlanarStep
             lastImpactDrum = drum
         }
         guard peak >= threshold else { return nil }
