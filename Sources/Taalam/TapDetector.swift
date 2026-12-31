@@ -18,9 +18,12 @@ struct TapDetector {
     private var previous = SIMD3<Double>.zero
     private var lastTime = -Double.infinity
     private var lastImpact = -Double.infinity
+    private var lastImpactPlanarStep = 0.0
+    private var lastImpactDrum: Drum?
     private var ignoreUntil = -Double.infinity
     private var peak = 0.0
     private var peakStep = 0.0
+    private var peakPlanarStep = 0.0
     private var impulse = SIMD3<Double>.zero
     private var recentLateralPeak = 0.0
     private var weight = 0.0
@@ -39,7 +42,6 @@ struct TapDetector {
             self.baseline = sample
             weight = 0
             recentLateralPeak = 0
-            lastImpact = -Double.infinity
             return nil
         }
 
@@ -56,12 +58,14 @@ struct TapDetector {
         recentLateralPeak = max(lateral, recentLateralPeak * 0.98)
 
         // Vertical vibration can persist into the next stroke and obscure its direction.
-        let sharpness = ringing ? hypot(step.x, step.y) : change
+        let planarStep = hypot(step.x, step.y)
+        let sharpness = ringing ? planarStep : change
         if weight == 0 {
             self.baseline = baseline + delta * 0.04
             guard time >= ignoreUntil, elapsed >= 0.065, onset >= minimumStep else { return nil }
             peak = magnitude
             peakStep = sharpness
+            peakPlanarStep = planarStep
             impulse = step
             weight = 1
             return nil
@@ -72,20 +76,29 @@ struct TapDetector {
         impulse += step * weight
         peak = max(peak, magnitude)
         peakStep = max(peakStep, sharpness)
+        peakPlanarStep = max(peakPlanarStep, planarStep)
         guard weight < 0.01 else { return nil }
         weight = 0
-        // Even a muted impact can ring louder than its onset at low sensitivity.
-        if peak >= min(threshold, 0.018) { lastImpact = time }
-        guard peak >= threshold, peakStep >= (ringing ? 0.0075 : 0.006) else { return nil }
+        guard peakStep >= (ringing ? 0.0075 : 0.006) else { return nil }
 
-        // Isolated key presses had sideways motion but very little rearward travel.
+        // Key presses had sideways motion but very little rearward travel.
         let strongX = abs(impulse.x) >= 0.002
-        if !ringing && strongX && -impulse.y < 0.12 * abs(impulse.z) { return nil }
+        if strongX && -impulse.y < 0.12 * abs(impulse.z) { return nil }
         // With weak lateral motion, right taps had a larger rearward impulse relative to vertical.
         let right = strongX
             ? impulse.x > 0
             : -impulse.y > 0.08 * abs(impulse.z)
-        return Strike(drum: right ? .dayan : .bayan,
+        let drum: Drum = right ? .dayan : .bayan
+        // Early, weaker same-side pulses are often chassis rebounds.
+        guard elapsed >= 0.11 || drum != lastImpactDrum || peakPlanarStep >= lastImpactPlanarStep * 0.5 else { return nil }
+        // Even a muted impact can ring louder than its onset at low sensitivity.
+        if peak >= min(threshold, 0.018) {
+            lastImpact = time
+            lastImpactPlanarStep = peakPlanarStep
+            lastImpactDrum = drum
+        }
+        guard peak >= threshold else { return nil }
+        return Strike(drum: drum,
                       velocity: Float(min(1, 0.25 + peak * 5)))
     }
 }

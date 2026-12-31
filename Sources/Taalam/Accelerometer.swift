@@ -10,6 +10,7 @@ final class Accelerometer {
     private let previousInterval: NSNumber?
     private let onSample: (SIMD3<Double>, Double) -> Void
     private(set) var lastReport: Double?
+    let intervalWarning: String?
 
     init(onSample: @escaping (SIMD3<Double>, Double) -> Void) throws {
         self.onSample = onSample
@@ -27,15 +28,37 @@ final class Accelerometer {
         guard status == kIOReturnSuccess else { throw SensorError.open(status) }
         self.device = device
         buffer = .allocate(capacity: 22)
-        driver = match("AppleSPUHIDDriver")
+        var iterator: io_iterator_t = 0
+        var matchedDriver: io_service_t = 0
+        if IORegistryEntryCreateIterator(service, kIOServicePlane, IOOptionBits(kIORegistryIterateRecursively), &iterator) == KERN_SUCCESS {
+            defer { IOObjectRelease(iterator) }
+            var entry = IOIteratorNext(iterator)
+            while entry != 0 {
+                if IOObjectConformsTo(entry, "AppleSPUHIDDriver") != 0 {
+                    matchedDriver = entry
+                    break
+                }
+                IOObjectRelease(entry)
+                entry = IOIteratorNext(iterator)
+            }
+        }
+        driver = matchedDriver
         let key = "ReportInterval" as CFString
         if driver != 0,
-           let interval = IORegistryEntryCreateCFProperty(driver, key, nil, 0)?.takeRetainedValue() as? NSNumber,
-           interval.intValue != 1250,
-           IORegistryEntrySetCFProperty(driver, key, 1250 as NSNumber) == kIOReturnSuccess {
-            previousInterval = interval
+           let interval = IORegistryEntryCreateCFProperty(driver, key, nil, 0)?.takeRetainedValue() as? NSNumber {
+            if interval.intValue == 1250 {
+                previousInterval = nil
+                intervalWarning = nil
+            } else if IORegistryEntrySetCFProperty(driver, key, 1250 as NSNumber) == kIOReturnSuccess {
+                previousInterval = interval
+                intervalWarning = nil
+            } else {
+                previousInterval = nil
+                intervalWarning = "Could not set the accelerometer rate. Tap detection may be unreliable."
+            }
         } else {
             previousInterval = nil
+            intervalWarning = "Could not set the accelerometer rate. Tap detection may be unreliable."
         }
 
         IOHIDDeviceRegisterInputReportCallback(device, buffer, 22, { context, status, _, _, _, bytes, length in
@@ -53,12 +76,13 @@ final class Accelerometer {
 
     isolated deinit {
         IOHIDDeviceUnscheduleFromRunLoop(device, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
+        IOHIDDeviceRegisterInputReportCallback(device, buffer, 22, nil, nil)
         IOHIDDeviceClose(device, 0)
         buffer.deallocate()
         if driver != 0 {
             let key = "ReportInterval" as CFString
             if let previousInterval,
-               IORegistryEntryCreateCFProperty(driver, key, nil, 0)?.takeRetainedValue() as? Int == 1250,
+               (IORegistryEntryCreateCFProperty(driver, key, nil, 0)?.takeRetainedValue() as? NSNumber)?.intValue == 1250,
                IORegistryEntrySetCFProperty(driver, key, previousInterval) != kIOReturnSuccess {
                 Logger().error("Could not restore accelerometer reporting interval")
             }

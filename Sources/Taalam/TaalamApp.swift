@@ -3,13 +3,24 @@ import SwiftUI
 @main
 struct TaalamApp: App {
     @State private var instrument = Instrument()
+    private let signals: [DispatchSourceSignal]
+
+    init() {
+        signals = [SIGINT, SIGTERM].map { signalNumber in
+            signal(signalNumber, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: signalNumber, queue: .main)
+            source.setEventHandler { NSApp?.terminate(nil) }
+            source.resume()
+            return source
+        }
+    }
 
     var body: some Scene {
         Window("Taalam", id: "taalam") {
             InstrumentView(instrument: instrument)
                 .onAppear {
                     NSApp.setActivationPolicy(.regular)
-                    NSApp.activate(ignoringOtherApps: true)
+                    NSApp.activate()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in
                     instrument.stop()
@@ -56,13 +67,15 @@ struct InstrumentView: View {
                 pad(.dayan, side: instrument.swap ? "Left" : "Right")
             }
             Text(instruction)
-                .foregroundStyle(instrument.error == nil ? ink : rust)
+                .foregroundStyle(instrument.error == nil && instrument.sensorWarning == nil ? ink : rust)
                 .multilineTextAlignment(.center)
-                .frame(height: 34)
+                .frame(minHeight: 34)
             Divider()
             HStack(spacing: 14) {
                 Slider(value: $instrument.sensitivity) { Text("Sensitivity") }
                     .frame(width: 270)
+                Text("\(Int((instrument.sensitivity * 100).rounded()))%")
+                    .monospacedDigit()
                 Spacer()
                 Toggle("Swap sides", isOn: $instrument.swap)
                     .toggleStyle(.switch)
@@ -84,6 +97,7 @@ struct InstrumentView: View {
 
     private var instruction: String {
         if let error = instrument.error { return error }
+        if let warning = instrument.sensorWarning { return warning }
         if instrument.ready { return "Listening. Tap gently on either side of the trackpad." }
         if instrument.listening { return "Waiting for the accelerometer…" }
         return "Click a drum to preview it, or start listening to play on the palm rests."
@@ -101,7 +115,7 @@ struct InstrumentView: View {
                     .keyframeAnimator(initialValue: 1.0, trigger: count) { view, scale in
                         view.scaleEffect(scale)
                     } keyframes: { _ in
-                        LinearKeyframe(0.96, duration: 0.035)
+                        LinearKeyframe(count == 0 ? 1 : 0.96, duration: 0.035)
                         CubicKeyframe(1, duration: 0.14)
                     }
                 Text(drum.name).font(.system(size: 25, weight: .semibold, design: .serif))

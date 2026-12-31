@@ -13,6 +13,7 @@ final class Instrument {
     var sensitivity = 0.5
     var swap = false
     var listening: Bool { sensor != nil }
+    var sensorWarning: String? { sensor?.intervalWarning }
 
     func start() {
         guard !listening else { return }
@@ -25,12 +26,14 @@ final class Instrument {
                 if !ready { ready = true }
                 let threshold = 0.048 * pow(0.14, sensitivity)
                 if let strike = detector.read(sample, at: time, threshold: threshold) {
-                    play(swap ? strike.drum.opposite : strike.drum, velocity: strike.velocity)
+                    play(swap ? strike.drum.opposite : strike.drum, velocity: strike.velocity, fromSensor: true)
                 }
             }
             let inputs: NSEvent.EventTypeMask = [
                 .keyDown, .keyUp, .flagsChanged, .leftMouseDown, .leftMouseUp,
-                .rightMouseDown, .rightMouseUp, .scrollWheel, .gesture, .pressure
+                .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp,
+                .scrollWheel, .gesture, .pressure, .magnify, .rotate, .swipe, .smartMagnify,
+                .systemDefined
             ]
             if let monitor = NSEvent.addLocalMonitorForEvents(matching: inputs, handler: { [weak self] event in
                 self?.detector.suppressInput(at: ProcessInfo.processInfo.systemUptime)
@@ -54,12 +57,20 @@ final class Instrument {
         }
     }
 
-    func play(_ drum: Drum, velocity: Float = 0.75) {
+    func play(_ drum: Drum, velocity: Float = 0.75, fromSensor: Bool = false) {
         do {
             try audio.play(Strike(drum: drum, velocity: velocity))
+            error = nil
             hits[drum, default: 0] += 1
         } catch {
-            stop()
+            if fromSensor, let sensor {
+                DispatchQueue.main.async { [weak self, weak sensor] in
+                    guard let self, let sensor, self.sensor === sensor, self.error != nil else { return }
+                    self.stop()
+                }
+            } else {
+                stop()
+            }
             self.error = error.localizedDescription
         }
     }
