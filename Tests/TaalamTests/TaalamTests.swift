@@ -93,6 +93,22 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     #expect(hits.map(\.drum) == [.bayan, .dayan])
 }
 
+@Test func newStrikeDirectionSurvivesOppositeChassisMotion() {
+    for (side, drum) in [(-1.0, Drum.bayan), (1.0, Drum.dayan)] {
+        var detector = TapDetector()
+        let hits = (0..<220).compactMap { index in
+            let sample: SIMD3<Double> = switch index {
+            case 20: SIMD3(-0.03, -0.03, 0.03)
+            case 120...124: SIMD3(-side * 0.003 * Double(index - 119), -0.006, 0.008)
+            case 125...128: SIMD3(side * 0.012, -0.022, 0.046)
+            default: .zero
+            }
+            return detector.read(sample, at: Double(index) / 800, threshold: 0.018)
+        }
+        #expect(hits.map(\.drum) == [.bayan, drum])
+    }
+}
+
 @Test func reportGapDoesNotEraseRecentImpact() {
     var detector = TapDetector()
     var hits: [Strike] = []

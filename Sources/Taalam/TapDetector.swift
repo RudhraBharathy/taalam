@@ -24,6 +24,7 @@ struct TapDetector {
     private var peak = 0.0
     private var peakStep = 0.0
     private var peakPlanarStep = 0.0
+    private var peakRise = SIMD3<Double>.zero
     private var impulse = SIMD3<Double>.zero
     private var recentLateralPeak = 0.0
     private var weight = 0.0
@@ -66,6 +67,7 @@ struct TapDetector {
             peak = magnitude
             peakStep = sharpness
             peakPlanarStep = planarStep
+            peakRise = step
             impulse = step
             weight = 1
             return nil
@@ -74,6 +76,7 @@ struct TapDetector {
         // HID delivers reports in batches. Weight by sample order over ~15 ms at 800 Hz.
         weight *= 0.66
         impulse += step * weight
+        if step.z > peakRise.z { peakRise = step }
         peak = max(peak, magnitude)
         peakStep = max(peakStep, sharpness)
         peakPlanarStep = max(peakPlanarStep, planarStep)
@@ -81,6 +84,10 @@ struct TapDetector {
         weight = 0
         guard peakStep >= (ringing ? 0.0075 : 0.006) else { return nil }
 
+        // A previous stroke can move the chassis the other way just before the new impact.
+        if ringing && peakRise.z >= 0.006 && abs(peakRise.x) >= 0.002 && -peakRise.y >= 0.12 * peakRise.z {
+            impulse = peakRise
+        }
         // Key presses had sideways motion but very little rearward travel.
         let strongX = abs(impulse.x) >= 0.002
         if strongX && -impulse.y < 0.12 * abs(impulse.z) { return nil }
