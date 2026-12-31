@@ -1,3 +1,4 @@
+import AppKit
 import Testing
 @testable import Taalam
 
@@ -92,6 +93,22 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     #expect(hits.map(\.drum) == [.bayan, .dayan])
 }
 
+@Test func newStrikeDirectionSurvivesOppositeChassisMotion() {
+    for (side, drum) in [(-1.0, Drum.bayan), (1.0, Drum.dayan)] {
+        var detector = TapDetector()
+        let hits = (0..<220).compactMap { index in
+            let sample: SIMD3<Double> = switch index {
+            case 20: SIMD3(-0.03, -0.03, 0.03)
+            case 120...124: SIMD3(-side * 0.003 * Double(index - 119), -0.006, 0.008)
+            case 125...128: SIMD3(side * 0.012, -0.022, 0.046)
+            default: .zero
+            }
+            return detector.read(sample, at: Double(index) / 800, threshold: 0.018)
+        }
+        #expect(hits.map(\.drum) == [.bayan, drum])
+    }
+}
+
 @Test func reportGapDoesNotEraseRecentImpact() {
     var detector = TapDetector()
     var hits: [Strike] = []
@@ -115,6 +132,24 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
         var detector = TapDetector()
         let hits = (0..<32).compactMap { index in
             let sample = index == 8 ? SIMD3(0.0001, y, 0.03) : .zero
+            return detector.read(sample, at: Double(index / 8) * 0.01, threshold: 0.018)
+        }
+        #expect(hits.map(\.drum) == [drum])
+    }
+}
+
+@Test func weakAttackUsesTheDirectionOfTheReturnSwing() {
+    for (direction, drum) in [(1.0, Drum.bayan), (-1.0, Drum.dayan)] {
+        var detector = TapDetector()
+        let attack = SIMD3(0.0, drum == .bayan ? -0.004 : 0, 0.003)
+        let swing = SIMD3(direction * 0.008, 0.005, -0.01)
+        let hits = (0..<80).compactMap { index in
+            let sample: SIMD3<Double> = switch index {
+            case 8...12: attack * Double(index - 7)
+            case 13...16: attack * 5
+            case 17...20: attack * 5 + swing * Double(index - 16)
+            default: .zero
+            }
             return detector.read(sample, at: Double(index / 8) * 0.01, threshold: 0.018)
         }
         #expect(hits.map(\.drum) == [drum])
@@ -152,6 +187,26 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     #expect(hits.map(\.drum) == [.dayan])
 }
 
+@Test func returnEventCanArriveAfterTheImpactWindow() {
+    // Approximate the captured Return attack in two batches of sensor reports.
+    let steps = [SIMD3(0.0025, -0.0007, 0.0034), SIMD3(0.0031, -0.001, 0.0045),
+                 SIMD3(0.0037, -0.0014, 0.0056), SIMD3(0.0042, -0.0017, 0.0064),
+                 SIMD3(0.0045, -0.002, 0.0069), SIMD3(0.0044, -0.0022, 0.0068)]
+    for pressingReturn in [true, false] {
+        var detector = TapDetector()
+        var sample = SIMD3<Double>.zero
+        let hits = (0..<320).compactMap { index in
+            let time = Double(index / 8) * 0.01
+            if (13...18).contains(index) { sample += steps[index - 13] }
+            if index == 27 && pressingReturn { detector.suppressInput(at: 0.0364) }
+            if index == 48 { sample = .zero }
+            if index == 280 { sample = SIMD3(-0.04, -0.03, 0.04) }
+            return detector.read(sample, at: time, threshold: 0.018)
+        }
+        #expect(hits.map(\.drum) == (pressingReturn ? [.bayan] : [.dayan, .bayan]))
+    }
+}
+
 @Test func localInputCancelsPendingHitAndExtendsQuietTime() {
     var detector = TapDetector()
     let hits = (0..<400).compactMap { index in
@@ -183,14 +238,46 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
 }
 
 @MainActor @Test func distinctDrumBuffers() throws {
-    let sounds = try [Drum.bayan, .dayan].map { drum in
-        let buffer = try #require(DrumAudio.sound(drum))
-        let data = try #require(buffer.floatChannelData)
-        let samples = UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength))
-        #expect(samples.allSatisfy { abs($0) < 1 })
-        #expect(samples.contains { abs($0) > 0.1 })
-        #expect(abs(try #require(samples.last)) < 0.001)
-        return Array(samples.prefix(512))
+    let audio = DrumAudio()
+    let sounds = try (0..<3).flatMap { _ in
+        try [Drum.bayan, .dayan].map { drum in
+            let buffer = try audio.nextSound(drum)
+            let data = try #require(buffer.floatChannelData)
+            let samples = UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength))
+            #expect(samples.allSatisfy { abs($0) < 1 })
+            #expect(samples.contains { abs($0) > 0.1 })
+            #expect(abs(try #require(samples.last)) < 0.001)
+            return Array(samples.prefix(512))
+        }
     }
-    #expect(sounds[0] != sounds[1])
+    #expect(Set(sounds).count == 6)
+    for (index, drum) in [Drum.bayan, .dayan].enumerated() {
+        let buffer = try audio.nextSound(drum)
+        let data = try #require(buffer.floatChannelData)
+        #expect(Array(UnsafeBufferPointer(start: data[0], count: 512)) == sounds[index])
+    }
+}
+
+@Test func commandTransitionsRejectKeyMotionButAllowHeldTaps() {
+    var detector = TapDetector()
+    let hits = (0..<400).compactMap { index in
+        let time = Double(index) / 800
+        if index == 15 || index == 160 { detector.suppressInput(at: time, commandKey: true) }
+        let x = switch index {
+        case 10, 18, 165, 230: 0.05
+        case 80: -0.05
+        default: 0.0
+        }
+        return detector.read(SIMD3(x, 0, 1), at: time, threshold: 0.018)
+    }
+    #expect(hits.map(\.drum) == [.bayan, .dayan])
+}
+
+@Test func commandFlagsTrackEachDrumIndependently() {
+    for (raw, expected) in [(0x100010, [Drum.dayan]), (0x100018, [.bayan, .dayan]),
+                            (0x100008, [.bayan]), (0, [])] {
+        let flags = NSEvent.ModifierFlags(rawValue: UInt(raw))
+        let held = [Drum.bayan, .dayan].filter { Instrument.commandHeld(for: $0, flags: flags) }
+        #expect(held == expected)
+    }
 }

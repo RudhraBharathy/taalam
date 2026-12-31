@@ -21,16 +21,20 @@ struct TapDetector {
     private var lastImpactPlanarStep = 0.0
     private var lastImpactDrum: Drum?
     private var ignoreUntil = -Double.infinity
+    private var pending: Strike?
     private var peak = 0.0
     private var peakStep = 0.0
     private var peakPlanarStep = 0.0
+    private var peakRise = SIMD3<Double>.zero
+    private var peakFall = SIMD3<Double>.zero
     private var impulse = SIMD3<Double>.zero
     private var recentLateralPeak = 0.0
     private var weight = 0.0
 
-    mutating func suppressInput(at time: Double) {
+    mutating func suppressInput(at time: Double, commandKey: Bool = false) {
+        pending = nil
         weight = 0
-        ignoreUntil = time + 0.25
+        ignoreUntil = max(ignoreUntil, time + (commandKey ? 0.05 : 0.25))
     }
 
     mutating func read(_ sample: SIMD3<Double>, at time: Double, threshold: Double) -> Strike? {
@@ -40,6 +44,7 @@ struct TapDetector {
         }
         guard let baseline, time - lastTime < 0.05 else {
             self.baseline = sample
+            pending = nil
             weight = 0
             recentLateralPeak = 0
             return nil
@@ -62,10 +67,16 @@ struct TapDetector {
         let sharpness = ringing ? planarStep : change
         if weight == 0 {
             self.baseline = baseline + delta * 0.04
+            if let pending, elapsed >= 0.012 {
+                self.pending = nil
+                return pending
+            }
             guard time >= ignoreUntil, elapsed >= 0.065, onset >= minimumStep else { return nil }
             peak = magnitude
             peakStep = sharpness
             peakPlanarStep = planarStep
+            peakRise = step
+            peakFall = step
             impulse = step
             weight = 1
             return nil
@@ -74,6 +85,8 @@ struct TapDetector {
         // HID delivers reports in batches. Weight by sample order over ~15 ms at 800 Hz.
         weight *= 0.66
         impulse += step * weight
+        if step.z > peakRise.z { peakRise = step }
+        if step.z < peakFall.z { peakFall = step }
         peak = max(peak, magnitude)
         peakStep = max(peakStep, sharpness)
         peakPlanarStep = max(peakPlanarStep, planarStep)
@@ -81,13 +94,21 @@ struct TapDetector {
         weight = 0
         guard peakStep >= (ringing ? 0.0075 : 0.006) else { return nil }
 
-        // Key presses had sideways motion but very little rearward travel.
-        let strongX = abs(impulse.x) >= 0.002
-        if strongX && -impulse.y < 0.12 * abs(impulse.z) { return nil }
-        // With weak lateral motion, right taps had a larger rearward impulse relative to vertical.
-        let right = strongX
-            ? impulse.x > 0
-            : -impulse.y > 0.08 * abs(impulse.z)
+        // A previous stroke can move the chassis the other way just before the new impact.
+        if ringing && peakRise.z >= 0.006 && abs(peakRise.x) >= 0.002 && -peakRise.y >= 0.12 * peakRise.z {
+            impulse = peakRise
+        }
+        let right: Bool
+        if abs(impulse.x) >= 0.002 {
+            // Key presses had sideways motion but very little rearward travel.
+            guard -impulse.y >= 0.12 * abs(impulse.z) else { return nil }
+            right = impulse.x > 0
+        } else if peakFall.z <= -0.006 && peakFall.y > 0 && abs(peakFall.x) >= 0.002 {
+            // The return swing moves opposite the strike when the initial sideways motion is weak.
+            right = peakFall.x < 0
+        } else {
+            right = -impulse.y > 0.08 * abs(impulse.z)
+        }
         let drum: Drum = right ? .dayan : .bayan
         // Early, weaker same-side pulses are often chassis rebounds.
         guard elapsed >= 0.11 || drum != lastImpactDrum || peakPlanarStep >= lastImpactPlanarStep * 0.5 else { return nil }
@@ -98,7 +119,12 @@ struct TapDetector {
             lastImpactDrum = drum
         }
         guard peak >= threshold else { return nil }
-        return Strike(drum: drum,
-                      velocity: Float(min(1, 0.25 + peak * 5)))
+        let strike = Strike(drum: drum, velocity: Float(min(1, 0.25 + peak * 5)))
+        // Return can shake the chassis one HID batch before AppKit delivers the key event.
+        if impulse.x >= 0.002 && -impulse.y < 0.5 * abs(impulse.z) {
+            pending = strike
+            return nil
+        }
+        return strike
     }
 }
