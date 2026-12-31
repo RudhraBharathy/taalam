@@ -77,7 +77,11 @@ struct InstrumentView: View {
                 HStack(spacing: 14) {
                     Text(instrument.listening ? "Stop tapping" : "Start tapping")
                         .font(.system(size: 22, weight: .semibold, design: .serif))
-                    Text("Space ␣").font(.headline).foregroundStyle(ink)
+                    HStack(spacing: 4) {
+                        Text("Space")
+                        Text("␣").offset(y: -5.5)
+                    }
+                        .font(.headline).foregroundStyle(ink)
                         .padding(.horizontal, 10).padding(.vertical, 3)
                         .background(paper, in: RoundedRectangle(cornerRadius: 5))
                         .accessibilityHidden(true)
