@@ -64,8 +64,17 @@ swift test -q --disable-xctest -Xswiftc -F"$frameworks" \
 
 </details>
 
-## Sound credits
+## Sound credits and usage
 
-**Mridangam** · Sound generated three open and three muted strikes per head. The samples retain their original pitch and decay.
+**Tabla** · [mmiron’s tabla bols](https://freesound.org/people/mmiron/packs/8162/) on Freesound. [CC0](https://creativecommons.org/publicdomain/zero/1.0/) allows copying, editing and redistribution, including commercial use, without attribution.
 
-**Tabla** · [mmiron’s tabla bols](https://freesound.org/people/mmiron/packs/8162/) on Freesound, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Bayan uses ghe, ghe_2 and ghe_5 (130404, 130405, 130408). Dayan uses tun, tun_2 and tun_3 (130416, 130419, 130420). Muted Bayan uses ke, ke_2 and ke_3 (130413, 130424, 130423). Muted Dayan uses te_middlefinger, te and re (130415, 130429, 130427).
+| Head | Open | Muted |
+| --- | --- | --- |
+| Bayan | ghe_3, ghe_2, ghe_7 (130404, 130405, 130408) | ke, ke_2, ke_3 (130413, 130424, 130423) |
+| Dayan | tun, tun_2, tun_3 (130416, 130419, 130420) | te_middlefinger, te, re (130415, 130429, 130427) |
+
+**Mridangam** · Generated with [OpenAI Sound](https://help.openai.com/en/articles/20001764-generating-sound-in-chatgpt-and-codex). [OpenAI’s terms](https://openai.com/policies/terms-of-use/) allow the creator to distribute these samples with Taalam, including in paid releases.
+
+## License
+
+Taalam’s source code is licensed under the [MIT License](LICENSE).
