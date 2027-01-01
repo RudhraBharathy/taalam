@@ -162,7 +162,7 @@ struct InstrumentView: View {
     }
 
     private var customization: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             Text("Customize Taalam").font(.system(size: 20, weight: .semibold, design: .serif))
             HStack(spacing: 16) {
                 ForEach(["Tabla", "Mridangam", "Minimal"], id: \.self) { name in
@@ -191,16 +191,90 @@ struct InstrumentView: View {
                 }
             }
             Divider()
+            MotionView(instrument: instrument, ink: ink, rust: rust)
             HStack {
                 Slider(value: $instrument.sensitivity) { Text("Sensitivity") }
+                    .accessibilityValue("\(instrument.threshold, specifier: "%.3f") g threshold")
                 Text("\(Int((instrument.sensitivity * 100).rounded()))%").monospacedDigit()
             }
-            Toggle("Swap sides", isOn: $instrument.swap).toggleStyle(.switch)
+            Divider()
+            HStack {
+                Toggle("Swap sides", isOn: $instrument.swap).toggleStyle(.switch)
+                Spacer()
+                Text(instrument.swap ? "Left Dayan · Right Bayan" : "Left Bayan · Right Dayan")
+                    .font(.caption)
+            }
         }
         .padding(20)
-        .frame(width: 316)
+        .frame(width: 350)
         .background(paper)
         .foregroundStyle(ink)
+    }
+}
+
+private struct MotionView: View {
+    @Bindable var instrument: Instrument
+    let ink: Color
+    let rust: Color
+    private let height = 104.0
+    private let maximum = 0.16
+
+    var body: some View {
+        let peaks = instrument.trace.peaks
+        let threshold = instrument.threshold
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Tap strength").font(.headline)
+                Spacer()
+                if instrument.ready {
+                    if instrument.trace.rate > 0 {
+                        Text("\(instrument.trace.rate) Hz").monospacedDigit()
+                    }
+                } else if instrument.listening {
+                    Text("Connecting…")
+                } else {
+                    Button("Start tapping") { instrument.start() }
+                }
+            }
+            Canvas { context, size in
+                func y(_ value: Double) -> Double {
+                    height * (1 - sqrt(min(1, value / maximum)))
+                }
+                var wave = Path()
+                wave.move(to: CGPoint(x: 0, y: y(peaks[0])))
+                for index in peaks.indices.dropFirst() {
+                    let x = size.width * Double(index) / Double(peaks.count - 1)
+                    wave.addLine(to: CGPoint(x: x, y: y(peaks[index])))
+                }
+                context.stroke(wave, with: .color(ink), lineWidth: 1.5)
+                wave.addLine(to: CGPoint(x: size.width, y: height))
+                wave.addLine(to: CGPoint(x: 0, y: height))
+                context.fill(wave, with: .color(ink.opacity(0.12)))
+                var line = Path()
+                line.move(to: CGPoint(x: 0, y: y(threshold)))
+                line.addLine(to: CGPoint(x: size.width, y: y(threshold)))
+                context.stroke(line, with: .color(rust), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                context.fill(Path(ellipseIn: CGRect(x: size.width - 14, y: y(threshold) - 4, width: 8, height: 8)),
+                             with: .color(rust))
+            }
+            .frame(height: height)
+            .background(ink.opacity(0.05))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                let level = max(0, 1 - drag.location.y / height)
+                instrument.threshold = maximum * level * level
+            })
+            .accessibilityHidden(true)
+            HStack {
+                Text("Threshold \(threshold, specifier: "%.3f") g").foregroundStyle(rust)
+                Spacer()
+                Text("Last hit  \(instrument.lastHit ?? "—")")
+            }
+            .monospacedDigit()
+            Text("Drag the line up to ignore lighter taps. Typing and rebounds can cross it without playing.")
+                .font(.caption).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 

@@ -225,6 +225,78 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     #expect(replay((0..<800).map { Double($0) / 8000 }).isEmpty)
 }
 
+@Test func twoHandedAttackPlaysBothOnceWithoutDoublingSingleTaps() {
+    let left = SIMD3(-0.008, -0.004, 0.010)
+    let right = SIMD3(0.010, -0.007, 0.015)
+    for (step, drums) in [(left, [Drum.bayan]), (right, [.dayan]), (left + right, [.bayan, .dayan])] {
+        var detector = TapDetector()
+        let hits = (0..<100).compactMap { index in
+            let sample = step * Double(min(5, max(0, index - 8)))
+            return detector.read(sample, at: Double(index) / 800, threshold: 0.018)
+        }
+        #expect(hits.count == 1)
+        #expect(hits.flatMap { $0.drums(swapped: false) } == drums)
+        #expect(hits.flatMap { $0.drums(swapped: true) } == (drums.count == 2 ? drums : drums.map(\.opposite)))
+    }
+}
+
+@Test func lateTypingCancelsEitherSideAndCombinedAttacks() {
+    for x in [-0.02, 0, 0.02] {
+        var detector = TapDetector()
+        let hits = (0..<100).compactMap { index in
+            let time = Double(index) / 800
+            if index == 25 { detector.suppressInput(at: time) }
+            let sample = index < 10 ? .zero : SIMD3(x, -0.014, 0.025)
+            return detector.read(sample, at: time, threshold: 0.018)
+        }
+        #expect(hits.isEmpty)
+    }
+}
+
+@Test func completedAttackCanFinishOnceBetweenSensorBatches() throws {
+    var detector = TapDetector()
+    for index in 0..<20 {
+        let sample = index < 5 ? .zero : SIMD3(-0.02, -0.014, 0.025)
+        #expect(detector.read(sample, at: Double(index) / 800, threshold: 0.018) == nil)
+    }
+    let deadline = try #require(detector.pendingDeadline)
+    var typing = detector
+    typing.suppressInput(at: deadline - 0.001)
+    #expect(typing.takePending(at: deadline) == nil)
+    #expect(detector.takePending(at: deadline - 0.001) == nil)
+    #expect(detector.takePending(at: deadline)?.drum == .bayan)
+    #expect(detector.read(.zero, at: deadline + 0.01, threshold: 0.018) == nil)
+    #expect(detector.takePending(at: deadline + 0.02) == nil)
+}
+
+@MainActor @Test func thresholdAndSensitivityStayInSync() {
+    let instrument = Instrument()
+    #expect(abs(instrument.threshold - 0.018) < 0.0001)
+    instrument.threshold = 0
+    #expect(instrument.sensitivity == 1)
+    instrument.threshold = 0.16
+    #expect(instrument.sensitivity == 0)
+    instrument.threshold = 0.03
+    #expect(abs(instrument.threshold - 0.03) < 0.000001)
+}
+
+@MainActor @Test func graphKeepsSuppressedPeaksAndBoundsHistory() {
+    let trace = MotionTrace()
+    var detector = TapDetector()
+    detector.suppressInput(at: 0)
+    for index in 0...40 {
+        let time = Double(index) / 800
+        let sample = index == 4 ? SIMD3(0.03, 0.04, 1) : SIMD3(0, 0, 1)
+        #expect(detector.read(sample, at: time, threshold: 0.018) == nil)
+        trace.record(detector.magnitude, at: time)
+    }
+    #expect(trace.peaks.last == 0.05)
+    for index in 41...4000 { trace.record(0, at: Double(index) / 800) }
+    #expect(trace.rate == 800)
+    #expect(trace.peaks.count == 120)
+    #expect(trace.peaks.allSatisfy { $0 == 0 })
+}
+
 @Test func interruptedAttack() {
     var detector = TapDetector()
     for (time, x) in [(0.0, 0.0), (0.002, -0.05), (1.0, 0.0), (1.01, 0.0)] {

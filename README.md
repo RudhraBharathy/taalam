@@ -17,7 +17,11 @@ swift run -c release Taalam
 3. Tap gently beside the trackpad. Raise **Sensitivity** for missed taps or lower it for extra hits. Use **Swap sides** if the drums are consistently reversed.
 4. Choose **Stop tapping** or quit with Command-Q. The app also stops listening when it loses focus.
 
-Press Space to start or stop tapping. Open **Customize Taalam** with the music note to change the running app’s Dock icon, adjust sensitivity or swap sides. Start with **Sensitivity** at 50%. While listening, hold **left ⌘** to damp the Bayan or **right ⌘** to damp the Dayan. Hold both to damp both drums. Press after a strike to shorten the ring, or keep holding for short strokes. Swap sides changes tap locations. The keys follow the drum names. Taalam ignores sensor hits for 50 ms on Command press and release and 250 ms for other keyboard, mouse and gesture events. It checks Command key state without reading typed text. Clicking a drum directly still plays its preview.
+Press Space to start or stop tapping. Open **Customize Taalam** with the music note to change the running app’s Dock icon, adjust sensitivity or swap sides.
+
+**Tap strength** shows recent motion peaks while listening. Start at 50% sensitivity (about 0.018 g). Drag the dashed line above ordinary typing vibrations and below your gentle taps. Dragging up reduces sensitivity. The graph includes movement rejected by the typing and rebound filters. **Last hit** shows the most recent sensor sound.
+
+Tap both palm rests together to try a combined strike. **Swap sides** reverses the palm-rest assignments. The pictures and damping keys stay in place. While listening, hold **left ⌘** to damp the Bayan or **right ⌘** to damp the Dayan. Hold both to damp both drums. Press after a strike to shorten the ring, or keep holding for short strokes. Taalam ignores sensor hits for 50 ms on Command press and release and 250 ms for other keyboard, mouse and gesture events. It checks Command key state without reading typed text. Clicking a drum directly still plays its preview.
 
 ## Architecture
 
@@ -35,10 +39,10 @@ flowchart LR
 | --- | --- |
 | `Accelerometer.swift` | Match the SPU accelerometer and read 22-byte reports. Request a 1,250 µs interval and restore the previous setting on shutdown, including Ctrl+C and SIGTERM, if unchanged. |
 | `TapDetector.swift` | Check how sharply acceleration changes to reject slow vibrations. Wait 65 ms after each detected hit. Reject weaker same-side rebounds in the first 110 ms, and until 250 ms look for a fresh sideways impact above the fading vibration. Estimate side from lateral motion, using the Y and Z axes when X is weak. Peak acceleration sets volume. |
-| `DrumAudio.swift` | Prepare two mono PCM buffers once and rotate through 12 player nodes so hits can overlap. |
+| `DrumAudio.swift` | Rotate through three mono recordings per drum and 12 player nodes so hits can overlap. |
 | `Instrument.swift`, `TaalamApp.swift`, `Art/` | Manage listening, route hits to audio, provide SwiftUI controls. |
 
-The accelerometer delivers readings in batches. The detector uses 13 readings (about 15 ms at 800 Hz) to capture each attack. The analysis window is only one part of the total delay. The thresholds were calibrated on one MacBook and may vary with the surface underneath it.
+The accelerometer delivers readings in batches. The detector uses 13 readings (about 15 ms at 800 Hz) to capture each attack, then waits 8–12 ms for delayed keyboard events before playback. The thresholds were calibrated on one MacBook and may vary with the surface underneath it.
 
 ## Verify
 
@@ -53,7 +57,7 @@ swift test -q --disable-xctest -Xswiftc -F"$frameworks" \
 
 The tests use synthetic motion and bundled recordings. For a physical check, make ten slow left taps, then ten right taps. Listen for one bass sound per left tap and one treble sound per right tap with Swap sides off. Press Shift and click blank space in the window. Both drums should stay silent. Finally try alternating taps. Desk vibrations and speaker feedback may still register as impacts. Use headphones to isolate speaker feedback.
 
-The sensor measures the whole chassis. Simultaneous strokes cannot be separated by this detector. Side accuracy, repeat speed and tap-to-sound latency need live measurements on each MacBook model.
+For a two-hand check, tap both sides together and look for **Both** under **Last hit**. The sensor measures the whole chassis. The detector estimates a combined strike when the vertical attack is strong and sideways motion largely cancels. The drums share one velocity. Uneven or staggered taps can still register as one drum. Check side accuracy, repeat speed and latency on each MacBook model.
 
 ## Tabla recordings
 
