@@ -38,7 +38,6 @@ struct TaalamApp: App {
 struct InstrumentView: View {
     @Bindable var instrument: Instrument
     @State private var customizing = false
-    @AppStorage("dockIcon") private var dockIcon = "Tabla"
     private let ink = Color(red: 0, green: 0.27, blue: 0.27)
     private let paper = Color(red: 0.99, green: 0.94, blue: 0.87)
     private let rust = Color(red: 0.68, green: 0.23, blue: 0.11)
@@ -110,8 +109,8 @@ struct InstrumentView: View {
         .foregroundStyle(ink)
         .tint(ink)
         .preferredColorScheme(.light)
-        .onChange(of: dockIcon, initial: true) {
-            NSApp.applicationIconImage = artwork(dockIcon)
+        .onAppear {
+            NSApp.applicationIconImage = artwork("Minimal")
         }
         .task(id: instrument.listening) {
             while instrument.listening {
@@ -164,22 +163,16 @@ struct InstrumentView: View {
     private var customization: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Customize Taalam").font(.system(size: 20, weight: .semibold, design: .serif))
-            Picker("Instrument", selection: $instrument.kit) {
+            Text("Instrument").font(.headline)
+            HStack(spacing: 24) {
                 ForEach(DrumKit.allCases, id: \.self) { kit in
-                    Text(kit.rawValue).tag(kit)
-                }
-            }
-            .pickerStyle(.segmented)
-            Text("Dock icon").font(.headline)
-            HStack(spacing: 16) {
-                ForEach(["Tabla", "Mridangam", "Minimal"], id: \.self) { name in
                     Button {
-                        dockIcon = name
+                        instrument.kit = kit
                     } label: {
                         VStack {
-                            Image(nsImage: artwork(name)).resizable().frame(width: 76, height: 76)
+                            Image(nsImage: artwork(kit.rawValue)).resizable().frame(width: 76, height: 76)
                                 .overlay {
-                                    if dockIcon == name {
+                                    if instrument.kit == kit {
                                         RoundedRectangle(cornerRadius: 18).stroke(lineWidth: 2).padding(-3)
                                         Image(systemName: "checkmark.circle.fill")
                                             .symbolRenderingMode(.palette)
@@ -189,12 +182,13 @@ struct InstrumentView: View {
                                             .offset(x: 5, y: -5)
                                     }
                                 }
-                            Text(name).font(.system(size: 14, design: .serif))
+                            Text(kit.rawValue).font(.system(size: 14, design: .serif))
                         }
                     }
+                    .frame(maxWidth: .infinity)
                     .taalamButton()
-                    .help("Use \(name) as the Dock icon")
-                    .accessibilityAddTraits(dockIcon == name ? .isSelected : [])
+                    .help("Play \(kit.rawValue)")
+                    .accessibilityAddTraits(instrument.kit == kit ? .isSelected : [])
                 }
             }
             Divider()

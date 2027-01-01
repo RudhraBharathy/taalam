@@ -17,7 +17,7 @@ swift run -c release Taalam
 3. Tap gently beside the trackpad. Raise **Sensitivity** for missed taps or lower it for extra hits. Use **Swap sides** if the drums are consistently reversed.
 4. Choose **Stop tapping** or quit with Command-Q. The app also stops listening when it loses focus.
 
-Press Space to start or stop tapping. Open **Customize Taalam** with the music note to change the running app’s Dock icon, adjust sensitivity or swap sides.
+Press Space to start or stop tapping. Open **Customize Taalam** with the music note to choose an instrument by clicking its picture, adjust sensitivity or swap sides.
 
 **Tap strength** shows recent motion peaks while listening. Start at 50% sensitivity (about 0.018 g). Drag the dashed line above ordinary typing vibrations and below your gentle taps. Dragging up reduces sensitivity. The graph includes movement rejected by the typing and rebound filters. **Last hit** shows the most recent sensor sound.
 
