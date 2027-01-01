@@ -51,6 +51,16 @@ swift run -c release Taalam
 <details>
 <summary>Developer notes and tests</summary>
 
+Before pushing a `v*` release tag, configure these GitHub Actions secrets for the same Apple Developer Program team.
+
+- `DEVELOPER_ID_P12_BASE64` — Export the **Developer ID Application** certificate and private key from Keychain Access as a password-protected .p12 file. Run `base64 -i Taalam.p12 | pbcopy` and paste the result into the secret.
+- `DEVELOPER_ID_P12_PASSWORD` — The export password.
+- `APPLE_TEAM_ID` — The team ID from Apple Developer membership details.
+- `APPLE_ID` — The Apple Account email used for notarization.
+- `APPLE_APP_SPECIFIC_PASSWORD` — An app-specific password generated for that account.
+
+Release tags require a signed app and disk image with a validated notarization ticket stapled to the DMG. Branch and pull request builds use ad hoc signing.
+
 SwiftUI handles previews and controls. IOKit reads motion, the tap detector estimates side and strength, and AVAudioEngine plays overlapping strikes. The app checks modifier keys without reading typed text.
 
 Run `swift test` with Xcode. For the standalone Command Line Tools on this Mac, supply the bundled Swift Testing paths explicitly.
