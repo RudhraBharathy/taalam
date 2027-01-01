@@ -1,4 +1,5 @@
 import AppKit
+import AVFAudio
 import Testing
 @testable import Taalam
 
@@ -327,25 +328,53 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     #expect(hits.map(\.drum) == [.dayan])
 }
 
-@MainActor @Test func distinctDrumBuffers() throws {
+@MainActor @Test(arguments: DrumKit.allCases) func distinctDrumBuffers(kit: DrumKit) throws {
     let audio = DrumAudio()
-    let sounds = try (0..<3).flatMap { _ in
-        try [Drum.bayan, .dayan].map { drum in
-            let buffer = try audio.nextSound(drum)
+    audio.kit = kit
+    var attacks = Set<[Float]>()
+    for muted in [false, true] {
+        audio.setDamped(.bayan, muted)
+        audio.setDamped(.dayan, muted)
+        let sounds = try [Float(0.35), 0.65, 1].flatMap { velocity in
+            try [Drum.bayan, .dayan].map { drum in
+                let buffer = try audio.nextSound(Strike(drum: drum, velocity: velocity))
+                let data = try #require(buffer.floatChannelData)
+                let samples = UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength))
+                #expect(samples.allSatisfy { abs($0) < 1 })
+                #expect(samples.contains { abs($0) > 0.1 })
+                #expect(abs(try #require(samples.last)) < 0.001)
+                return Array(samples.prefix(512))
+            }
+        }
+        attacks.formUnion(sounds)
+        for (index, drum) in [Drum.bayan, .dayan].enumerated() {
+            let buffer = try audio.nextSound(Strike(drum: drum, velocity: kit == .tabla ? 1 : 0.35))
             let data = try #require(buffer.floatChannelData)
-            let samples = UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength))
-            #expect(samples.allSatisfy { abs($0) < 1 })
-            #expect(samples.contains { abs($0) > 0.1 })
-            #expect(abs(try #require(samples.last)) < 0.001)
-            return Array(samples.prefix(512))
+            #expect(Array(UnsafeBufferPointer(start: data[0], count: 512)) == sounds[index])
         }
     }
-    #expect(Set(sounds).count == 6)
-    for (index, drum) in [Drum.bayan, .dayan].enumerated() {
-        let buffer = try audio.nextSound(drum)
-        let data = try #require(buffer.floatChannelData)
-        #expect(Array(UnsafeBufferPointer(start: data[0], count: 512)) == sounds[index])
+    #expect(attacks.count == 12)
+}
+
+@MainActor @Test(arguments: DrumKit.allCases) func dampingIsIndependentPerHead(kit: DrumKit) throws {
+    let audio = DrumAudio()
+    audio.kit = kit
+    func cycle(_ drum: Drum) throws -> AVAudioPCMBuffer {
+        let strike = Strike(drum: drum, velocity: 0.75)
+        let first = try audio.nextSound(strike)
+        _ = try audio.nextSound(strike)
+        _ = try audio.nextSound(strike)
+        return first
     }
+    let bass = try cycle(.bayan)
+    let treble = try cycle(.dayan)
+    audio.setDamped(.bayan, true)
+    #expect(try cycle(.bayan) !== bass)
+    #expect(try cycle(.dayan) === treble)
+    audio.setDamped(.dayan, true)
+    audio.setDamped(.bayan, false)
+    #expect(try cycle(.bayan) === bass)
+    #expect(try cycle(.dayan) !== treble)
 }
 
 @Test func commandTransitionsRejectKeyMotionButAllowHeldTaps() {

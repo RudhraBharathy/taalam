@@ -14,6 +14,12 @@ final class Instrument {
     private(set) var error: String?
     private(set) var trace = MotionTrace()
     private(set) var lastHit: String?
+    var kit: DrumKit = .tabla {
+        didSet {
+            audio.kit = kit
+            lastHit = nil
+        }
+    }
     var sensitivity = 0.5
     var threshold: Double {
         get { 0.048 * pow(0.14, sensitivity) }
@@ -76,7 +82,7 @@ final class Instrument {
             play(drum, velocity: strike.velocity, fromSensor: true)
             if error != nil { return }
         }
-        lastHit = strike.both ? "Both" : drums[0].name
+        lastHit = strike.both ? "Both" : kit.name(drums[0])
     }
 
     private func updateDamping(_ flags: NSEvent.ModifierFlags) {
@@ -100,6 +106,7 @@ final class Instrument {
 
     func play(_ drum: Drum, velocity: Float = 0.75, fromSensor: Bool = false) {
         do {
+            if !fromSensor { updateDamping(NSEvent.modifierFlags) }
             try audio.play(Strike(drum: drum, velocity: velocity))
             hits[drum, default: 0] += 1
             error = nil

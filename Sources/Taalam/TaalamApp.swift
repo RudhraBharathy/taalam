@@ -38,7 +38,6 @@ struct TaalamApp: App {
 struct InstrumentView: View {
     @Bindable var instrument: Instrument
     @State private var customizing = false
-    @AppStorage("dockIcon") private var dockIcon = "Tabla"
     private let ink = Color(red: 0, green: 0.27, blue: 0.27)
     private let paper = Color(red: 0.99, green: 0.94, blue: 0.87)
     private let rust = Color(red: 0.68, green: 0.23, blue: 0.11)
@@ -48,7 +47,7 @@ struct InstrumentView: View {
             HStack(alignment: .top) {
                 VStack(spacing: 0) {
                     Text("Taalam").font(.system(size: 86, weight: .bold, design: .serif))
-                    Text("TABLA / TWO DRUMS").font(.system(size: 15, weight: .bold, design: .serif)).tracking(3)
+                    Text("\(instrument.kit.rawValue.uppercased()) / \(instrument.kit == .tabla ? "TWO DRUMS" : "TWO HEADS")").font(.system(size: 15, weight: .bold, design: .serif)).tracking(3)
                 }
                 .padding(.leading, 48)
                 .padding(.top, 24)
@@ -66,7 +65,7 @@ struct InstrumentView: View {
                 .padding(.trailing, 18)
             }
             .frame(height: 190, alignment: .top)
-            HStack(spacing: -16) {
+            HStack(spacing: instrument.kit == .tabla ? -16 : 24) {
                 pad(.bayan, side: instrument.swap ? "Right" : "Left")
                 pad(.dayan, side: instrument.swap ? "Left" : "Right")
             }
@@ -110,8 +109,8 @@ struct InstrumentView: View {
         .foregroundStyle(ink)
         .tint(ink)
         .preferredColorScheme(.light)
-        .onChange(of: dockIcon, initial: true) {
-            NSApp.applicationIconImage = artwork(dockIcon)
+        .onAppear {
+            NSApp.applicationIconImage = artwork("Taalam")
         }
         .task(id: instrument.listening) {
             while instrument.listening {
@@ -144,8 +143,8 @@ struct InstrumentView: View {
             instrument.play(drum)
         } label: {
             VStack(spacing: 0) {
-                Image(nsImage: artwork(drum.name)).resizable()
-                    .frame(width: drum == .bayan ? 297.5 : 254, height: 258)
+                Image(nsImage: artwork(instrument.kit.name(drum))).resizable()
+                    .frame(width: instrument.kit == .mridangam ? 258 : (drum == .bayan ? 297.5 : 254), height: 258)
                     .keyframeAnimator(initialValue: 0.0, trigger: instrument.hits[drum, default: 0]) { view, amount in
                         view.scaleEffect(1 - 0.01 * amount)
                             .brightness(0.04 * amount)
@@ -153,26 +152,28 @@ struct InstrumentView: View {
                         LinearKeyframe(1, duration: 0.04)
                         CubicKeyframe(0, duration: 0.13)
                     }
-                Text(drum.name).font(.system(size: 25, weight: .semibold, design: .serif))
+                Text(instrument.kit.name(drum)).font(.system(size: 25, weight: .semibold, design: .serif))
             }
             .contentShape(Rectangle())
         }
         .taalamButton()
-        .accessibilityLabel("Play \(drum.name), \(side) palm rest")
+        .help("Hold \(drum == .bayan ? "left" : "right") ⌘ for a muted stroke")
+        .accessibilityLabel("Play \(instrument.kit.name(drum)), \(side) palm rest")
     }
 
     private var customization: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Customize Taalam").font(.system(size: 20, weight: .semibold, design: .serif))
-            HStack(spacing: 16) {
-                ForEach(["Tabla", "Mridangam", "Minimal"], id: \.self) { name in
+            Text("Instrument").font(.headline)
+            HStack(spacing: 24) {
+                ForEach(DrumKit.allCases, id: \.self) { kit in
                     Button {
-                        dockIcon = name
+                        instrument.kit = kit
                     } label: {
                         VStack {
-                            Image(nsImage: artwork(name)).resizable().frame(width: 76, height: 76)
+                            Image(nsImage: artwork(kit.rawValue)).resizable().frame(width: 76, height: 76)
                                 .overlay {
-                                    if dockIcon == name {
+                                    if instrument.kit == kit {
                                         RoundedRectangle(cornerRadius: 18).stroke(lineWidth: 2).padding(-3)
                                         Image(systemName: "checkmark.circle.fill")
                                             .symbolRenderingMode(.palette)
@@ -182,12 +183,13 @@ struct InstrumentView: View {
                                             .offset(x: 5, y: -5)
                                     }
                                 }
-                            Text(name).font(.system(size: 14, design: .serif))
+                            Text(kit.rawValue).font(.system(size: 14, design: .serif))
                         }
                     }
+                    .frame(maxWidth: .infinity)
                     .taalamButton()
-                    .help("Use \(name) as the Dock icon")
-                    .accessibilityAddTraits(dockIcon == name ? .isSelected : [])
+                    .help("Play \(kit.rawValue)")
+                    .accessibilityAddTraits(instrument.kit == kit ? .isSelected : [])
                 }
             }
             Divider()
@@ -201,7 +203,8 @@ struct InstrumentView: View {
             HStack {
                 Toggle("Swap sides", isOn: $instrument.swap).toggleStyle(.switch)
                 Spacer()
-                Text(instrument.swap ? "Left Dayan · Right Bayan" : "Left Bayan · Right Dayan")
+                let left = instrument.swap ? Drum.dayan : .bayan
+                Text("Left \(instrument.kit.name(left)) · Right \(instrument.kit.name(left.opposite))")
                     .font(.caption)
             }
         }
