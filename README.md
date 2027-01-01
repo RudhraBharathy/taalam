@@ -2,7 +2,7 @@
 
 Turn your MacBook into an Indian percussion instrument.
 
-Taalam is a native macOS two-drum prototype. A gentle tap on the **left palm rest** plays a low Bayan sound. The **right palm rest** plays a higher Dayan sound. Each drum cycles through three recorded strikes with velocity-controlled volume and subtle stereo placement. The app runs locally without a microphone, network access or third-party packages.
+Taalam is a native macOS percussion app. Choose **Tabla** or **Mridangam** in **Customize Taalam**. Tap the **left palm rest** for bass (Bayan or Thoppi) and the **right palm rest** for treble (Dayan or Valanthalai). Each head cycles through three strike variations with velocity-controlled volume and subtle stereo placement. The app runs locally without a microphone, network access or third-party packages.
 
 ## Play
 
@@ -21,7 +21,7 @@ Press Space to start or stop tapping. Open **Customize Taalam** with the music n
 
 **Tap strength** shows recent motion peaks while listening. Start at 50% sensitivity (about 0.018 g). Drag the dashed line above ordinary typing vibrations and below your gentle taps. Dragging up reduces sensitivity. The graph includes movement rejected by the typing and rebound filters. **Last hit** shows the most recent sensor sound.
 
-Tap both palm rests together to try a combined strike. **Swap sides** reverses the palm-rest assignments. The pictures and damping keys stay in place. While listening, hold **left ⌘** to damp the Bayan or **right ⌘** to damp the Dayan. Hold both to damp both drums. Press after a strike to shorten the ring, or keep holding for short strokes. Taalam ignores sensor hits for 50 ms on Command press and release and 250 ms for other keyboard, mouse and gesture events. It checks Command key state without reading typed text. Clicking a drum directly still plays its preview.
+Tap both palm rests together to try a combined strike. **Swap sides** reverses the palm-rest assignments. The pictures and damping keys stay in place. While listening, hold **left ⌘** to damp the bass head or **right ⌘** to damp the treble head. Hold both to damp both drums. Press after a strike to shorten the ring, or keep holding for short strokes. Taalam ignores sensor hits for 50 ms on Command press and release and 250 ms for other keyboard, mouse and gesture events. It checks Command key state without reading typed text. Clicking a drum directly still plays its preview.
 
 ## Architecture
 
@@ -58,6 +58,10 @@ swift test -q --disable-xctest -Xswiftc -F"$frameworks" \
 The tests use synthetic motion and bundled recordings. For a physical check, make ten slow left taps, then ten right taps. Listen for one bass sound per left tap and one treble sound per right tap with Swap sides off. Press Shift and click blank space in the window. Both drums should stay silent. Finally try alternating taps. Desk vibrations and speaker feedback may still register as impacts. Use headphones to isolate speaker feedback.
 
 For a two-hand check, tap both sides together and look for **Both** under **Last hit**. The sensor measures the whole chassis. The detector estimates a combined strike when the vertical attack is strong and sideways motion largely cancels. The drums share one velocity. Uneven or staggered taps can still register as one drum. Check side accuracy, repeat speed and latency on each MacBook model.
+
+## Mridangam samples
+
+Sound generated two Thoppi strikes and one Valanthalai strike. Trimming, pitch and decay adjustments produced three variations per head in 48 kHz mono PCM.
 
 ## Tabla recordings
 

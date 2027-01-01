@@ -1,10 +1,21 @@
 import Foundation
 import simd
 
+enum DrumKit: String, CaseIterable {
+    case tabla = "Tabla"
+    case mridangam = "Mridangam"
+
+    func name(_ drum: Drum) -> String {
+        switch self {
+        case .tabla: drum == .bayan ? "Bayan" : "Dayan"
+        case .mridangam: drum == .bayan ? "Thoppi" : "Valanthalai"
+        }
+    }
+}
+
 enum Drum {
     case bayan, dayan
 
-    var name: String { self == .bayan ? "Bayan" : "Dayan" }
     var opposite: Drum { self == .bayan ? .dayan : .bayan }
 }
 

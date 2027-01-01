@@ -8,24 +8,26 @@ final class DrumAudio {
     private var active: [AVAudioPlayerNode: Drum] = [:]
     private var fades: [AVAudioPlayerNode: Task<Void, Never>] = [:]
     private var damped: Set<Drum> = []
-    private var sounds: [Drum: [AVAudioPCMBuffer]] = [:]
+    private var sounds: [DrumKit: [Drum: [AVAudioPCMBuffer]]] = [:]
+    var kit: DrumKit = .tabla
     private var variation: [Drum: Int] = [:]
 
     init() {
-        for drum in [Drum.bayan, .dayan] {
-            let buffers = (0..<3).compactMap { Self.sound(drum, variation: $0) }
-            guard buffers.count == 3 else { return }
-            sounds[drum] = buffers
+        for kit in DrumKit.allCases {
+            for drum in [Drum.bayan, .dayan] {
+                let buffers = (0..<3).compactMap { Self.sound(kit.name(drum), variation: $0) }
+                if buffers.count == 3 { sounds[kit, default: [:]][drum] = buffers }
+            }
         }
-        guard let bass = sounds[.bayan]?.first else { return }
+        guard let format = sounds.values.compactMap({ $0[.bayan]?.first?.format }).first else { return }
         for player in players {
             engine.attach(player)
-            engine.connect(player, to: engine.mainMixerNode, format: bass.format)
+            engine.connect(player, to: engine.mainMixerNode, format: format)
         }
     }
 
     func start() throws {
-        guard sounds.count == 2 else { throw AudioError.bufferSetup }
+        guard sounds[kit]?.count == 2 else { throw AudioError.bufferSetup }
         guard !engine.isRunning else { return }
         try engine.start()
         for player in players { player.play() }
@@ -78,15 +80,15 @@ final class DrumAudio {
     }
 
     func nextSound(_ drum: Drum) throws -> AVAudioPCMBuffer {
-        guard let buffers = sounds[drum] else { throw AudioError.bufferSetup }
+        guard let buffers = sounds[kit]?[drum] else { throw AudioError.bufferSetup }
         let index = variation[drum, default: 0]
         variation[drum] = (index + 1) % buffers.count
         return buffers[index]
     }
 
-    private static func sound(_ drum: Drum, variation: Int) -> AVAudioPCMBuffer? {
+    private static func sound(_ head: String, variation: Int) -> AVAudioPCMBuffer? {
         let bundle = Bundle.main.bundleURL.pathExtension == "app" ? Bundle.main : Bundle.module
-        let name = drum.name.lowercased() + String(variation)
+        let name = head.lowercased() + String(variation)
         guard let url = bundle.url(forResource: name, withExtension: "wav"),
               let file = try? AVAudioFile(forReading: url),
               file.length > 0, file.length <= 144_000,

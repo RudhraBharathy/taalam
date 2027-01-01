@@ -327,8 +327,9 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     #expect(hits.map(\.drum) == [.dayan])
 }
 
-@MainActor @Test func distinctDrumBuffers() throws {
+@MainActor @Test(arguments: DrumKit.allCases) func distinctDrumBuffers(kit: DrumKit) throws {
     let audio = DrumAudio()
+    audio.kit = kit
     let sounds = try (0..<3).flatMap { _ in
         try [Drum.bayan, .dayan].map { drum in
             let buffer = try audio.nextSound(drum)
