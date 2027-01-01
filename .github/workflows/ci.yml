@@ -120,6 +120,9 @@ jobs:
       contents: write
 
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Download DMG
         uses: actions/download-artifact@v8
         with:
