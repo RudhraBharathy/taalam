@@ -35,9 +35,28 @@ struct TapDetector {
     private var peakRise = SIMD3<Double>.zero
     private var peakFall = SIMD3<Double>.zero
     private var attackStart = SIMD3<Double>.zero
+    private var lateralMotion = 0.0
+    private var minimumY = 0.0
+    private var leftAttack = 0.0
+    private var rightAttack = 0.0
+
     private var impulse = SIMD3<Double>.zero
     private var recentLateralPeak = 0.0
     private var weight = 0.0
+
+    // A rebound reverses sideways travel as the chassis rises. Count only downward attacks.
+    private mutating func measureAttack(_ step: SIMD3<Double>) {
+        minimumY = min(minimumY, step.y)
+        let strength = min(step.z, -step.y * 2)
+        leftAttack = max(leftAttack, min(-step.x, strength))
+        rightAttack = max(rightAttack, min(step.x, strength))
+    }
+
+    private var combined: Bool {
+        let weaker = min(leftAttack, rightAttack)
+        return peakFall.z > -peakRise.z && minimumY <= -0.009
+            && weaker >= 0.006 && weaker >= 0.25 * max(leftAttack, rightAttack)
+    }
 
     mutating func suppressInput(at time: Double, commandKey: Bool = false) {
         pending = nil
@@ -61,6 +80,9 @@ struct TapDetector {
             magnitude = 0
             pending = nil
             weight = 0
+            lateralMotion = 0
+            leftAttack = 0
+            rightAttack = 0
             recentLateralPeak = 0
             return nil
         }
@@ -73,6 +95,8 @@ struct TapDetector {
         let ringing = elapsed < 0.25
         // At 800 Hz the previous sideways peak halves in about 43 ms.
         let lateral = abs(step.x)
+        // Correlate sideways and vertical motion across the attack and its inverted rebound.
+        lateralMotion = lateralMotion * 0.92 + step.x * (step.z - step.y)
         let onset = ringing ? lateral : change
         let minimumStep = ringing ? max(0.002, recentLateralPeak * 0.6) : 0.002
         recentLateralPeak = max(lateral, recentLateralPeak * 0.98)
@@ -82,6 +106,10 @@ struct TapDetector {
         let sharpness = ringing ? planarStep : change
         if weight == 0 {
             self.baseline = baseline + delta * 0.04
+            if pending != nil {
+                measureAttack(step)
+                if combined { pending?.strike.both = true }
+            }
             if let strike = takePending(at: time) { return strike }
             guard time >= ignoreUntil, elapsed >= 0.065, onset >= minimumStep else { return nil }
             peak = magnitude
@@ -90,12 +118,17 @@ struct TapDetector {
             peakRise = step
             peakFall = step
             attackStart = previous
+            minimumY = step.y
+            leftAttack = 0
+            rightAttack = 0
+            measureAttack(step)
             impulse = step
             weight = 1
             return nil
         }
 
         // HID delivers reports in batches. Weight by sample order over ~15 ms at 800 Hz.
+        measureAttack(step)
         weight *= 0.66
         impulse += step * weight
         if step.z > peakRise.z { peakRise = step }
@@ -108,19 +141,31 @@ struct TapDetector {
         guard peakStep >= (ringing ? 0.0075 : 0.006) else { return nil }
 
         // Two hands can reinforce the vertical attack while their sideways motion cancels.
+        let crossing = delta.z > abs(delta.x) && peakRise.z > 0.015 && minimumY < -0.012
+            && peakFall.y < -abs(peakFall.x) && peakFall.z > -0.5 * peakRise.z
+            && peakFall.x * peakRise.x < 0 && abs(peakFall.x) > 0.003
         let attack = sample - attackStart
-        let both = peakRise.z >= 0.01 && -peakRise.y > 0.25 * peakRise.z
-            && abs(peakRise.x) < 0.4 * peakRise.z && abs(attack.x) < 0.4 * attack.z
-            && peakFall.z > -0.8 * peakRise.z
+        let centered = peakRise.z >= 0.01 && -peakRise.y > 0.25 * peakRise.z
+            && abs(peakRise.x) < 0.25 * peakRise.z && peakFall.z > -0.8 * peakRise.z
+            && abs(attack.x) < 0.4 * attack.z
+        let both = crossing || combined || centered
 
         // A previous stroke can move the chassis the other way just before the new impact.
         if ringing && peakRise.z >= 0.006 && abs(peakRise.x) >= 0.002 && -peakRise.y >= 0.12 * peakRise.z {
             impulse = peakRise
         }
-        let right: Bool
         if abs(impulse.x) >= 0.002 {
             // Key presses had sideways motion but very little rearward travel.
             guard -impulse.y >= 0.12 * abs(impulse.z) else { return nil }
+        }
+
+        let right: Bool
+        let weakOnset = peakRise.z < 0.006 && abs(impulse.x) < 0.002
+        if (weakOnset || ringing) && abs(lateralMotion) > 0.00001 && abs(impulse.x) < 0.012 {
+            right = lateralMotion > 0
+        } else if abs(rightAttack - leftAttack) >= 0.004 {
+            right = rightAttack > leftAttack
+        } else if abs(impulse.x) >= 0.002 {
             right = impulse.x > 0
         } else if peakFall.z <= -0.006 && peakFall.y > 0 && abs(peakFall.x) >= 0.002 {
             // The return swing moves opposite the strike when the initial sideways motion is weak.
@@ -133,6 +178,7 @@ struct TapDetector {
         guard elapsed >= 0.11 || drum != lastImpactDrum || peakPlanarStep >= lastImpactPlanarStep * 0.5 else { return nil }
         // Even a muted impact can ring louder than its onset at low sensitivity.
         if peak >= min(threshold, 0.018) {
+            lateralMotion = 0
             lastImpact = time
             lastImpactPlanarStep = peakPlanarStep
             lastImpactDrum = drum

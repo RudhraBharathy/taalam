@@ -353,3 +353,35 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
         #expect(held == expected)
     }
 }
+
+@Test func secondHandDuringPendingWindowJoinsStrikeButReboundDoesNot() {
+    for rearward in [true, false] {
+        var detector = TapDetector()
+        var sample = SIMD3<Double>.zero
+        let hits = (0..<100).compactMap { index in
+            switch index {
+            case 8...12: sample += SIMD3(-0.012, -0.010, 0.013)
+            case 22...24: sample += SIMD3(0.014, rearward ? -0.009 : 0.009, rearward ? 0.011 : -0.011)
+            default: break
+            }
+            return detector.read(sample, at: Double(index) / 800, threshold: 0.018)
+        }
+        #expect(hits.count == 1)
+        #expect(hits.first?.both == rearward)
+        #expect(hits.first?.drum == .bayan)
+    }
+}
+
+@Test func fastRightStrokeWithLittleSidewaysTravelStaysSingle() {
+    var detector = TapDetector()
+    let hits = (0..<160).compactMap { index in
+        let sample: SIMD3<Double> = switch index {
+        case 8: SIMD3(0.03, -0.02, 0.04)
+        case 90...94: SIMD3(0.005, -0.005, 0.016) * Double(index - 89)
+        default: .zero
+        }
+        return detector.read(sample, at: Double(index) / 800, threshold: 0.018)
+    }
+    #expect(hits.count == 2)
+    #expect(hits.flatMap { $0.drums(swapped: false) } == [.dayan, .dayan])
+}
