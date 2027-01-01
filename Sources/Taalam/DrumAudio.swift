@@ -8,18 +8,28 @@ final class DrumAudio {
     private var active: [AVAudioPlayerNode: Drum] = [:]
     private var fades: [AVAudioPlayerNode: Task<Void, Never>] = [:]
     private var damped: Set<Drum> = []
-    private var sounds: [DrumKit: [Drum: [AVAudioPCMBuffer]]] = [:]
+    private struct SampleKey: Hashable {
+        let kit: DrumKit
+        let drum: Drum
+        let muted: Bool
+    }
+
+    private var sounds: [SampleKey: [AVAudioPCMBuffer]] = [:]
     var kit: DrumKit = .tabla
-    private var variation: [Drum: Int] = [:]
+    private var variation: [SampleKey: Int] = [:]
 
     init() {
         for kit in DrumKit.allCases {
             for drum in [Drum.bayan, .dayan] {
-                let buffers = (0..<3).compactMap { Self.sound(kit.name(drum), variation: $0) }
-                if buffers.count == 3 { sounds[kit, default: [:]][drum] = buffers }
+                for muted in [false, true] {
+                    let key = SampleKey(kit: kit, drum: drum, muted: muted)
+                    let head = kit.name(drum) + (muted ? "-muted" : "")
+                    let buffers = (0..<3).compactMap { Self.sound(head, variation: $0) }
+                    if buffers.count == 3 { sounds[key] = buffers }
+                }
             }
         }
-        guard let format = sounds.values.compactMap({ $0[.bayan]?.first?.format }).first else { return }
+        guard let format = sounds.values.first?.first?.format else { return }
         for player in players {
             engine.attach(player)
             engine.connect(player, to: engine.mainMixerNode, format: format)
@@ -27,7 +37,7 @@ final class DrumAudio {
     }
 
     func start() throws {
-        guard sounds[kit]?.count == 2 else { throw AudioError.bufferSetup }
+        guard sounds.keys.count(where: { $0.kit == kit }) == 4 else { throw AudioError.bufferSetup }
         guard !engine.isRunning else { return }
         try engine.start()
         for player in players { player.play() }
@@ -39,11 +49,10 @@ final class DrumAudio {
         let player = players[next]
         next = (next + 1) % players.count
         fades.removeValue(forKey: player)?.cancel()
-        active[player] = strike.drum
+        active[player] = damped.contains(strike.drum) ? nil : strike.drum
         player.pan = strike.drum == .bayan ? -0.18 : 0.18
         player.volume = strike.velocity
         player.scheduleBuffer(buffer, at: nil, options: .interrupts)
-        if damped.contains(strike.drum) { fade(player, after: 35) }
     }
 
     func setDamped(_ drum: Drum, _ held: Bool) {
@@ -53,14 +62,13 @@ final class DrumAudio {
         }
         guard damped.insert(drum).inserted else { return }
         for (player, side) in active where side == drum && fades[player] == nil {
-            fade(player, after: 0)
+            fade(player)
         }
     }
 
-    private func fade(_ player: AVAudioPlayerNode, after milliseconds: Int) {
+    private func fade(_ player: AVAudioPlayerNode) {
         let volume = player.volume
         fades[player] = Task {
-            if milliseconds > 0 { try? await Task.sleep(for: .milliseconds(milliseconds)) }
             for step in (0..<10).reversed() {
                 guard !Task.isCancelled else { return }
                 let gain = Float(step) / 10
@@ -80,15 +88,15 @@ final class DrumAudio {
     }
 
     func nextSound(_ strike: Strike) throws -> AVAudioPCMBuffer {
-        let drum = strike.drum
-        guard let buffers = sounds[kit]?[drum] else { throw AudioError.bufferSetup }
+        let key = SampleKey(kit: kit, drum: strike.drum, muted: damped.contains(strike.drum))
+        guard let buffers = sounds[key] else { throw AudioError.bufferSetup }
         if kit == .mridangam {
             if strike.velocity < 0.5 { return buffers[0] }
             if strike.velocity < 0.8 { return buffers[1] }
             return buffers[2]
         }
-        let index = variation[drum, default: 0]
-        variation[drum] = (index + 1) % buffers.count
+        let index = variation[key, default: 0]
+        variation[key] = (index + 1) % buffers.count
         return buffers[index]
     }
 

@@ -21,7 +21,7 @@ Press Space to start or stop tapping. Open **Customize Taalam** with the music n
 
 **Tap strength** shows recent motion peaks while listening. Start at 50% sensitivity (about 0.018 g). Drag the dashed line above ordinary typing vibrations and below your gentle taps. Dragging up reduces sensitivity. The graph includes movement rejected by the typing and rebound filters. **Last hit** shows the most recent sensor sound.
 
-Tap both palm rests together to try a combined strike. **Swap sides** reverses the palm-rest assignments. The pictures and damping keys stay in place. While listening, hold **left ⌘** to damp the bass head or **right ⌘** to damp the treble head. Hold both to damp both drums. Press after a strike to shorten the ring, or keep holding for short strokes. Taalam ignores sensor hits for 50 ms on Command press and release and 250 ms for other keyboard, mouse and gesture events. It checks Command key state without reading typed text. Clicking a drum directly still plays its preview.
+Tap both palm rests together to try a combined strike. **Swap sides** reverses the palm-rest assignments. The pictures and damping keys stay in place. Hold **left ⌘** for a muted bass strike or **right ⌘** for a muted treble strike. Hold both for two muted heads. Release to play open strokes. While listening, press the corresponding key after a hit to shorten its ring. You can also hold the key while clicking a drum to preview its muted sound. Taalam ignores sensor hits for 50 ms on Command press and release and 250 ms for other keyboard, mouse and gesture events. It checks Command key state without reading typed text. Clicking a drum directly still plays its preview.
 
 ## Architecture
 
@@ -61,8 +61,8 @@ For a two-hand check, tap both sides together and look for **Both** under **Last
 
 ## Mridangam samples
 
-Sound generated six individual strikes, three per head. Each was trimmed, high-pass filtered, level matched and faded at the edges in 48 kHz mono PCM. The samples retain their original pitch and natural decay.
+Sound generated three open and three muted strikes per head. Each was trimmed, high-pass filtered, level matched and faded at the edges in 48 kHz mono PCM. The samples retain their original pitch and natural decay.
 
 ## Tabla recordings
 
-[mmiron’s tabla bols](https://freesound.org/people/mmiron/packs/8162/) on Freesound, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Bayan uses ghe, ghe_2 and ghe_5 (130404, 130405, 130408). Dayan uses tun, tun_2 and tun_3 (130416, 130419, 130420). High-quality previews were trimmed, peak normalized, faded at the edges and converted to 48 kHz mono PCM.
+[mmiron’s tabla bols](https://freesound.org/people/mmiron/packs/8162/) on Freesound, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Bayan uses ghe, ghe_2 and ghe_5 (130404, 130405, 130408). Dayan uses tun, tun_2 and tun_3 (130416, 130419, 130420). Muted Bayan uses ke, ke_2 and ke_3 (130413, 130424, 130423). Muted Dayan uses te_middlefinger, te and re (130415, 130429, 130427). High-quality previews were trimmed, peak normalized, faded at the edges and converted to 48 kHz mono PCM.

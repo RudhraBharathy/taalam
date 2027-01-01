@@ -106,6 +106,7 @@ final class Instrument {
 
     func play(_ drum: Drum, velocity: Float = 0.75, fromSensor: Bool = false) {
         do {
+            if !fromSensor { updateDamping(NSEvent.modifierFlags) }
             try audio.play(Strike(drum: drum, velocity: velocity))
             hits[drum, default: 0] += 1
             error = nil

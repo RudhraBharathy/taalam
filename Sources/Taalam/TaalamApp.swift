@@ -157,6 +157,7 @@ struct InstrumentView: View {
             .contentShape(Rectangle())
         }
         .taalamButton()
+        .help("Hold \(drum == .bayan ? "left" : "right") ⌘ for a muted stroke")
         .accessibilityLabel("Play \(instrument.kit.name(drum)), \(side) palm rest")
     }
 
