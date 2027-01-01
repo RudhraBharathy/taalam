@@ -19,10 +19,7 @@ jobs:
   build-dmg:
     name: Test and build DMG
     runs-on: macos-latest
-    timeout-minutes: 45
-    env:
-      APP: dist/dmg/Taalam.app
-      DMG: dist/Taalam-macOS-arm64.dmg
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
@@ -37,7 +34,7 @@ jobs:
       - name: Build release binary
         run: swift build -c release --arch arm64
 
-      - name: Package app
+      - name: Package app and DMG
         env:
           BUILD_NUMBER: ${{ github.run_number }}
           REF_TYPE: ${{ github.ref_type }}
@@ -52,15 +49,18 @@ jobs:
           fi
 
           bin_dir="$(swift build -c release --arch arm64 --show-bin-path)"
+          staging_dir="dist/dmg"
+          app_dir="${staging_dir}/Taalam.app"
+          dmg_path="dist/Taalam-macOS-arm64.dmg"
 
           rm -rf dist
-          mkdir -p "$APP/Contents/MacOS"
-          mkdir -p "$APP/Contents/Resources"
-          cp "${bin_dir}/Taalam_Taalam.bundle/"*.{png,wav} "$APP/Contents/Resources/"
-          sips -s format icns "$APP/Contents/Resources/Taalam.png" --out "$APP/Contents/Resources/Taalam.icns"
-          install -m 755 "${bin_dir}/Taalam" "$APP/Contents/MacOS/Taalam"
+          mkdir -p "${app_dir}/Contents/MacOS"
+          mkdir -p "${app_dir}/Contents/Resources"
+          cp "${bin_dir}/Taalam_Taalam.bundle/"*.{png,wav} "${app_dir}/Contents/Resources/"
+          sips -s format icns "${app_dir}/Contents/Resources/Taalam.png" --out "${app_dir}/Contents/Resources/Taalam.icns"
+          install -m 755 "${bin_dir}/Taalam" "${app_dir}/Contents/MacOS/Taalam"
 
-          cat > "$APP/Contents/Info.plist" <<EOF
+          cat > "${app_dir}/Contents/Info.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -95,51 +95,13 @@ jobs:
           </plist>
           EOF
 
-          plutil -lint "$APP/Contents/Info.plist"
-          ln -s /Applications "dist/dmg/Applications"
+          plutil -lint "${app_dir}/Contents/Info.plist"
+          codesign --force --sign - "${app_dir}"
+          codesign --verify --strict --verbose=2 "${app_dir}"
 
-      - name: Sign and package development build
-        if: github.ref_type != 'tag'
-        run: |
-          codesign --force --sign - "$APP"
-          codesign --verify --strict "$APP"
-          hdiutil create -volname Taalam -srcfolder dist/dmg -format UDZO "$DMG"
-
-      - name: Sign and notarize release
-        if: github.ref_type == 'tag'
-        env:
-          CERTIFICATE: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
-          CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          set -euo pipefail
-          : "${CERTIFICATE:?Missing DEVELOPER_ID_P12_BASE64}" "${CERT_PASSWORD:?Missing DEVELOPER_ID_P12_PASSWORD}"
-          : "${APPLE_ID:?Missing APPLE_ID}" "${APPLE_PASSWORD:?Missing APPLE_APP_SPECIFIC_PASSWORD}" "${TEAM_ID:?Missing APPLE_TEAM_ID}"
-
-          keychain="$RUNNER_TEMP/taalam.keychain-db"
-          password="$(openssl rand -hex 32)"
-          security create-keychain -p "$password" "$keychain"
-          trap 'security delete-keychain "$keychain"' EXIT
-          security unlock-keychain -p "$password" "$keychain"
-          security list-keychains -d user -s "$keychain"
-          printf '%s' "$CERTIFICATE" | base64 -D > "$RUNNER_TEMP/taalam.p12"
-          security import "$RUNNER_TEMP/taalam.p12" -k "$keychain" -P "$CERT_PASSWORD" -T /usr/bin/codesign
-          rm "$RUNNER_TEMP/taalam.p12"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
-          identity="$(security find-identity -v -p codesigning "$keychain" | awk '/"Developer ID Application:/ {print $2}')"
-          codesign --force --sign "${identity:?Missing Developer ID Application identity}" --options runtime --timestamp "$APP"
-          codesign --verify --strict "$APP"
-          hdiutil create -volname Taalam -srcfolder dist/dmg -format UDZO "$DMG"
-          codesign --sign "$identity" --timestamp "$DMG"
-          xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$TEAM_ID" --wait
-          xcrun stapler staple "$DMG"
-          xcrun stapler validate "$DMG"
-          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
-
-      - name: Verify DMG
-        run: hdiutil verify "$DMG"
+          ln -s /Applications "${staging_dir}/Applications"
+          hdiutil create -volname "Taalam" -srcfolder "${staging_dir}" -ov -format UDZO "${dmg_path}"
+          hdiutil verify "${dmg_path}"
 
       - name: Upload DMG
         uses: actions/upload-artifact@v7
