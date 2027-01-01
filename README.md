@@ -2,6 +2,15 @@
 
 Play **Tabla** or **Mridangam** on your MacBook’s palm rests. Taalam uses the built-in accelerometer and runs offline without a microphone.
 
+## Install Taalam
+
+1. Download the [latest release](https://github.com/RudhraBharathy/taalam/releases/latest). Open `Taalam-macOS-arm64.dmg` and drag **Taalam.app** into **Applications**.
+2. Eject the disk image and open **Taalam** from **Applications**.
+3. If macOS says Apple couldn’t verify Taalam, click **Done**. Taalam uses ad hoc signing and hasn’t been notarized by Apple.
+4. Only if you trust the download, go to **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway** beside Taalam. Authenticate if prompted, then click **Open**.
+
+If **Open Anyway** is missing, try opening Taalam again and return to Privacy & Security within an hour. [Apple’s instructions](https://support.apple.com/en-us/102445)
+
 ## Start playing
 
 1. Click the music note (♪) to open **Customize Taalam**. Choose an instrument by clicking its picture.
