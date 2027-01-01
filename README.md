@@ -2,7 +2,7 @@
 
 Turn your MacBook into an Indian percussion instrument.
 
-Taalam is a native macOS percussion app. Choose **Tabla** or **Mridangam** in **Customize Taalam**. Tap the **left palm rest** for bass (Bayan or Thoppi) and the **right palm rest** for treble (Dayan or Valanthalai). Each head cycles through three strike variations with velocity-controlled volume and subtle stereo placement. The app runs locally without a microphone, network access or third-party packages.
+Taalam is a native macOS percussion app. Choose **Tabla** or **Mridangam** in **Customize Taalam**. Tap the **left palm rest** for bass (Bayan or Thoppi) and the **right palm rest** for treble (Dayan or Valanthalai). Tabla cycles through three strikes per head. Mridangam selects a soft, medium or firm strike based on tap strength. Both use velocity-controlled volume and subtle stereo placement. The app runs locally without a microphone, network access or third-party packages.
 
 ## Play
 
@@ -39,7 +39,7 @@ flowchart LR
 | --- | --- |
 | `Accelerometer.swift` | Match the SPU accelerometer and read 22-byte reports. Request a 1,250 µs interval and restore the previous setting on shutdown, including Ctrl+C and SIGTERM, if unchanged. |
 | `TapDetector.swift` | Check how sharply acceleration changes to reject slow vibrations. Wait 65 ms after each detected hit. Reject weaker same-side rebounds in the first 110 ms, and until 250 ms look for a fresh sideways impact above the fading vibration. Estimate side from lateral motion, using the Y and Z axes when X is weak. Peak acceleration sets volume. |
-| `DrumAudio.swift` | Rotate through three mono recordings per drum and 12 player nodes so hits can overlap. |
+| `DrumAudio.swift` | Select strikes and rotate through 12 player nodes so hits can overlap. |
 | `Instrument.swift`, `TaalamApp.swift`, `Art/` | Manage listening, route hits to audio, provide SwiftUI controls. |
 
 The accelerometer delivers readings in batches. The detector uses 13 readings (about 15 ms at 800 Hz) to capture each attack, then waits 8–12 ms for delayed keyboard events before playback. The thresholds were calibrated on one MacBook and may vary with the surface underneath it.
@@ -61,7 +61,7 @@ For a two-hand check, tap both sides together and look for **Both** under **Last
 
 ## Mridangam samples
 
-Sound generated two Thoppi strikes and one Valanthalai strike. Trimming, pitch and decay adjustments produced three variations per head in 48 kHz mono PCM.
+Sound generated six individual strikes, three per head. Each was trimmed, high-pass filtered, level matched and faded at the edges in 48 kHz mono PCM. The samples retain their original pitch and natural decay.
 
 ## Tabla recordings
 

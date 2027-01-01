@@ -330,9 +330,9 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
 @MainActor @Test(arguments: DrumKit.allCases) func distinctDrumBuffers(kit: DrumKit) throws {
     let audio = DrumAudio()
     audio.kit = kit
-    let sounds = try (0..<3).flatMap { _ in
+    let sounds = try [Float(0.35), 0.65, 1].flatMap { velocity in
         try [Drum.bayan, .dayan].map { drum in
-            let buffer = try audio.nextSound(drum)
+            let buffer = try audio.nextSound(Strike(drum: drum, velocity: velocity))
             let data = try #require(buffer.floatChannelData)
             let samples = UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength))
             #expect(samples.allSatisfy { abs($0) < 1 })
@@ -343,7 +343,7 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     }
     #expect(Set(sounds).count == 6)
     for (index, drum) in [Drum.bayan, .dayan].enumerated() {
-        let buffer = try audio.nextSound(drum)
+        let buffer = try audio.nextSound(Strike(drum: drum, velocity: kit == .tabla ? 1 : 0.35))
         let data = try #require(buffer.floatChannelData)
         #expect(Array(UnsafeBufferPointer(start: data[0], count: 512)) == sounds[index])
     }

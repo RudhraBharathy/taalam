@@ -35,7 +35,7 @@ final class DrumAudio {
 
     func play(_ strike: Strike) throws {
         try start()
-        let buffer = try nextSound(strike.drum)
+        let buffer = try nextSound(strike)
         let player = players[next]
         next = (next + 1) % players.count
         fades.removeValue(forKey: player)?.cancel()
@@ -79,8 +79,14 @@ final class DrumAudio {
         engine.stop()
     }
 
-    func nextSound(_ drum: Drum) throws -> AVAudioPCMBuffer {
+    func nextSound(_ strike: Strike) throws -> AVAudioPCMBuffer {
+        let drum = strike.drum
         guard let buffers = sounds[kit]?[drum] else { throw AudioError.bufferSetup }
+        if kit == .mridangam {
+            if strike.velocity < 0.5 { return buffers[0] }
+            if strike.velocity < 0.8 { return buffers[1] }
+            return buffers[2]
+        }
         let index = variation[drum, default: 0]
         variation[drum] = (index + 1) % buffers.count
         return buffers[index]
