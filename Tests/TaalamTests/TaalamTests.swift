@@ -33,6 +33,24 @@ private func replay(_ samples: [Double], threshold: Double = 0.018) -> [Strike] 
     #expect(replay(samples).map(\.drum) == [.bayan, .dayan, .bayan, .bayan, .dayan, .dayan])
 }
 
+@Test func repeatedTapsResistOneWeakReversalButAllowSwitches() {
+    for sign in [-1.0, 1.0] {
+        let first: Drum = sign < 0 ? .bayan : .dayan
+        let clear = SIMD3(sign * 0.02, -0.015, 0.025)
+        let opposite = SIMD3(-sign * 0.02, -0.015, 0.025)
+        let weak = SIMD3(-sign * 0.003, -0.024, 0.003)
+        for (third, expected) in [(weak, first), (opposite, first.opposite)] {
+            var detector = TapDetector()
+            let taps = [clear, clear, third, weak]
+            let hits = (0..<800).compactMap { index in
+                let sample = index % 200 == 20 ? taps[index / 200] : .zero
+                return detector.read(sample, at: Double(index) / 800, threshold: 0.018)
+            }
+            #expect(hits.flatMap { $0.drums(swapped: false) } == [first, first, expected, first.opposite])
+        }
+    }
+}
+
 @Test func lateReboundDoesNotTriggerTheOtherDrum() {
     var samples = Array(repeating: 0.0, count: 280)
     samples[20] = -0.08

@@ -26,6 +26,9 @@ struct TapDetector {
     private var lastImpact = -Double.infinity
     private var lastImpactPlanarStep = 0.0
     private var lastImpactDrum: Drum?
+    private var lastPlayedDrum: Drum?
+    private var lastPlayedTime = -Double.infinity
+    private var repeated = false
     private var ignoreUntil = -Double.infinity
     private var pending: (strike: Strike, deadline: Double)?
     var pendingDeadline: Double? { pending?.deadline }
@@ -60,6 +63,8 @@ struct TapDetector {
 
     mutating func suppressInput(at time: Double, commandKey: Bool = false) {
         pending = nil
+        lastPlayedDrum = nil
+        repeated = false
         weight = 0
         ignoreUntil = max(ignoreUntil, time + (commandKey ? 0.05 : 0.25))
     }
@@ -67,7 +72,22 @@ struct TapDetector {
     mutating func takePending(at time: Double) -> Strike? {
         guard let pending, time >= pending.deadline else { return nil }
         self.pending = nil
-        return pending.strike
+        let strike = pending.strike
+        let continuing = time - lastPlayedTime < 0.45
+        lastPlayedTime = time
+
+        // A clear change of side has matching onset and rise, then an opposite return swing.
+        let clearSwing = abs(peakRise.x) >= 0.004 && impulse.x * peakRise.x > 0 && impulse.x * peakFall.x < 0
+        let weakAttack = max(leftAttack, rightAttack) < 0.004 && peakRise.z - peakFall.z >= 0.001
+        if continuing, repeated, let lastPlayedDrum, !strike.both, strike.drum != lastPlayedDrum,
+           weakAttack, !clearSwing {
+            // Correct one ambiguous reversal. A second stroke can switch sides immediately.
+            repeated = false
+            return Strike(drum: lastPlayedDrum, velocity: strike.velocity)
+        }
+        repeated = continuing && lastPlayedDrum == strike.drum && !strike.both
+        lastPlayedDrum = strike.both ? nil : strike.drum
+        return strike
     }
 
     mutating func read(_ sample: SIMD3<Double>, at time: Double, threshold: Double) -> Strike? {
@@ -79,6 +99,8 @@ struct TapDetector {
             self.baseline = sample
             magnitude = 0
             pending = nil
+            lastPlayedDrum = nil
+            repeated = false
             weight = 0
             lateralMotion = 0
             leftAttack = 0
