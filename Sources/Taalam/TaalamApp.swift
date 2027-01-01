@@ -110,7 +110,7 @@ struct InstrumentView: View {
         .tint(ink)
         .preferredColorScheme(.light)
         .onAppear {
-            NSApp.applicationIconImage = artwork("Minimal")
+            NSApp.applicationIconImage = artwork("Taalam")
         }
         .task(id: instrument.listening) {
             while instrument.listening {

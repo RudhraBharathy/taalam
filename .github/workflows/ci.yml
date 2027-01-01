@@ -57,6 +57,7 @@ jobs:
           mkdir -p "${app_dir}/Contents/MacOS"
           mkdir -p "${app_dir}/Contents/Resources"
           cp "${bin_dir}/Taalam_Taalam.bundle/"*.{png,wav} "${app_dir}/Contents/Resources/"
+          sips -s format icns "${app_dir}/Contents/Resources/Taalam.png" --out "${app_dir}/Contents/Resources/Taalam.icns"
           install -m 755 "${bin_dir}/Taalam" "${app_dir}/Contents/MacOS/Taalam"
 
           cat > "${app_dir}/Contents/Info.plist" <<EOF
@@ -68,6 +69,8 @@ jobs:
             <string>en</string>
             <key>CFBundleExecutable</key>
             <string>Taalam</string>
+            <key>CFBundleIconFile</key>
+            <string>Taalam.icns</string>
             <key>CFBundleIdentifier</key>
             <string>local.taalam.prototype</string>
             <key>CFBundleInfoDictionaryVersion</key>
